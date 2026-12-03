@@ -140,7 +140,7 @@ export default async function HomePage() {
       <section className="container-shell pt-12 sm:pt-16">
         <Link
           href="/pre-order"
-          className="flex flex-wrap items-center justify-between gap-4 rounded-panel bg-lagoon px-5 py-5 text-white transition hover:bg-lagoon-700 sm:px-7"
+          className="preorder-pulse flex flex-wrap items-center justify-between gap-4 rounded-panel bg-lagoon px-5 py-5 text-white transition hover:bg-lagoon-700 sm:px-7"
         >
           <span>
             <span className="block font-display text-xl font-bold sm:text-2xl">
