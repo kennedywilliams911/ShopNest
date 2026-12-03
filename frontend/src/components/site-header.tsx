@@ -79,7 +79,9 @@ export function SiteHeader() {
   }`;
 
   return (
-    <header className="sticky top-2 z-50 px-2 sm:top-3 sm:px-6">
+    <header
+      className={`${isHome ? "fixed inset-x-0" : "sticky"} top-2 z-50 px-2 sm:top-3 sm:px-6`}
+    >
       <div
         className={`${scrolled ? "glass-light shadow-lg shadow-lagoon-900/10" : "bg-transparent"} mx-auto flex max-w-7xl flex-wrap items-center gap-2 rounded-[24px] px-3 py-2.5 transition-colors sm:gap-3 sm:px-4 lg:rounded-[24px]`}
       >

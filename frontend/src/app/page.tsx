@@ -57,7 +57,7 @@ export default async function HomePage() {
   return (
     <main>
       {/* Hero: shader gradient + liquid-metal wordmark + liquid-glass buttons */}
-      <section className="relative -mt-[8rem] flex min-h-[100svh] items-end overflow-hidden text-white sm:-mt-[4.25rem]">
+      <section className="relative flex min-h-[100svh] items-end overflow-hidden text-white">
         <GradientBackdrop />
         {/* Keeps white text legible on every frame of the animated gradient */}
         <div
