@@ -43,6 +43,7 @@ type AdminProduct = {
   featured: boolean;
   published: boolean;
   image: string;
+  images?: string[];
 };
 
 type AdminOrder = {
@@ -186,7 +187,8 @@ export default function AdminPage() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [draft, setDraft] = useState<Draft>(emptyDraft);
-  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [imageFiles, setImageFiles] = useState<File[]>([]);
+  const productImagesInputRef = useRef<HTMLInputElement>(null);
   const [saving, setSaving] = useState(false);
   const [section, setSection] = useState<AdminSection>("dashboard");
   const [trackingDrafts, setTrackingDrafts] = useState<Record<string, string>>(
@@ -444,7 +446,9 @@ export default function AdminPage() {
       category: categories[0]?.slug ?? "",
       isPreOrder: section === "pre-orders",
     });
-    setImageFile(null);
+    setImageFiles([]);
+    if (productImagesInputRef.current)
+      productImagesInputRef.current.value = "";
     setCreating(true);
     setError("");
   };
@@ -466,7 +470,9 @@ export default function AdminPage() {
       isPreOrder: product.isPreOrder,
       preOrderAvailableAt: product.preOrderAvailableAt ?? "",
     });
-    setImageFile(null);
+    setImageFiles([]);
+    if (productImagesInputRef.current)
+      productImagesInputRef.current.value = "";
     setError("");
   };
 
@@ -475,17 +481,17 @@ export default function AdminPage() {
     setSaving(true);
     setError("");
     try {
-      let image: string | undefined;
-      if (imageFile) {
-        const upload = await authFetch("/api/admin/uploads", {
-          method: "POST",
-          body: JSON.stringify({ image: await readImage(imageFile) }),
-        });
-        const uploaded = await responseData<{ image: string }>(upload);
-        image = uploaded.image;
-      } else if (creating) {
-        throw new Error("Choose a product image before saving.");
-      }
+      const images = await Promise.all(
+        imageFiles.map(async (file) => {
+          const upload = await authFetch("/api/admin/uploads", {
+            method: "POST",
+            body: JSON.stringify({ image: await readImage(file) }),
+          });
+          return (await responseData<{ image: string }>(upload)).image;
+        }),
+      );
+      if (creating && !images.length)
+        throw new Error("Choose at least one product image.");
 
       const body = {
         ...draft,
@@ -505,7 +511,7 @@ export default function AdminPage() {
         preOrderAvailableAt: draft.isPreOrder
           ? draft.preOrderAvailableAt
           : null,
-        ...(image ? { image } : {}),
+        ...(images.length ? { images } : {}),
       };
       const endpoint = creating
         ? "/api/admin/products"
@@ -517,7 +523,9 @@ export default function AdminPage() {
       await responseData<{ product: AdminProduct }>(response);
       setCreating(false);
       setEditingId(null);
-      setImageFile(null);
+      setImageFiles([]);
+      if (productImagesInputRef.current)
+        productImagesInputRef.current.value = "";
       await loadDashboard();
     } catch (saveError) {
       setError(
@@ -533,7 +541,9 @@ export default function AdminPage() {
   const closeForm = () => {
     setCreating(false);
     setEditingId(null);
-    setImageFile(null);
+    setImageFiles([]);
+    if (productImagesInputRef.current)
+      productImagesInputRef.current.value = "";
     setError("");
   };
 
@@ -1283,27 +1293,85 @@ export default function AdminPage() {
                         />
                       </label>
                       <label className="text-sm font-semibold md:col-span-2">
-                        Product image {creating ? "(required)" : "(optional)"}
+                        Product images {creating ? "(required)" : "(optional)"}
                         <input
-                          required={creating}
+                          ref={productImagesInputRef}
+                          disabled={imageFiles.length === 4}
                           type="file"
+                          multiple
                           accept="image/jpeg,image/png,image/webp"
                           onChange={(event) => {
-                            const file = event.target.files?.[0] ?? null;
-                            if (file && file.size > MAX_IMAGE_BYTES) {
-                              setImageFile(null);
-                              setError("Image must be no larger than 20 MB.");
-                              event.target.value = "";
+                            const selected = Array.from(
+                              event.target.files ?? [],
+                            );
+                            event.currentTarget.value = "";
+                            if (selected.length + imageFiles.length > 4) {
+                              setError(
+                                `You can add ${4 - imageFiles.length} more image${imageFiles.length === 3 ? "" : "s"} (4 maximum).`,
+                              );
+                              return;
+                            }
+                            if (
+                              selected.some(
+                                (file) => file.size > MAX_IMAGE_BYTES,
+                              )
+                            ) {
+                              setError("Each image must be no larger than 20 MB.");
                               return;
                             }
                             setError("");
-                            setImageFile(file);
+                            setImageFiles((current) => [...current, ...selected]);
                           }}
                           className="mt-2 block w-full rounded-xl border border-lagoon/20 px-4 py-3 font-normal"
                         />
                         <span className="mt-1 block font-normal text-ink/60">
-                          JPEG, PNG, or WebP, up to 20 MB.
+                          Add up to 4 JPEG, PNG, or WebP images (20 MB each).
+                          New images replace the current gallery when editing.
                         </span>
+                        {imageFiles.length > 0 && (
+                          <ul className="mt-2 space-y-1">
+                            {imageFiles.map((file, index) => (
+                              <li
+                                key={`${file.name}-${file.lastModified}-${index}`}
+                                className="flex items-center justify-between gap-2 rounded-lg bg-mist px-3 py-2 font-normal"
+                              >
+                                <span className="min-w-0 truncate">
+                                  {index + 1}. {file.name}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setImageFiles((current) =>
+                                      current.filter(
+                                        (_, fileIndex) => fileIndex !== index,
+                                      ),
+                                    )
+                                  }
+                                  className="shrink-0 text-zobo"
+                                  aria-label={`Remove ${file.name}`}
+                                >
+                                  Remove
+                                </button>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                        {editingId && !imageFiles.length &&
+                          products.find((product) => product.id === editingId)
+                            ?.images?.length ? (
+                            <span className="mt-1 block font-normal text-ink/70">
+                              {products.find(
+                                (product) => product.id === editingId,
+                              )?.images?.length}{" "}
+                              current image
+                              {products.find(
+                                (product) => product.id === editingId,
+                              )?.images?.length === 1
+                                ? ""
+                                : "s"}{" "}
+                              will be kept.
+                            </span>
+                          ) : null}
                       </label>
                     </div>
                     {error && (

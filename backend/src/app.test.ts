@@ -1022,6 +1022,26 @@ describe("marketplace API", () => {
       .post("/api/admin/products")
       .set("Authorization", `Bearer ${token}`)
       .send({
+        name: "Too Many Product Images",
+        description: "An invalid image gallery",
+        shortDescription: "A test product with too many images.",
+        price: 12000,
+        category: "electronics",
+        stock: 25,
+        images: [
+          "/uploads/admin-product-one.png",
+          "/uploads/admin-product-two.png",
+          "/uploads/admin-product-three.png",
+          "/uploads/admin-product-four.png",
+          "/uploads/admin-product-five.png",
+        ],
+      })
+      .expect(400);
+
+    await request(app)
+      .post("/api/admin/products")
+      .set("Authorization", `Bearer ${token}`)
+      .send({
         name: "Admin New Product",
         description: "Created by admin",
         shortDescription: "A new admin product.",
@@ -1087,6 +1107,10 @@ describe("marketplace API", () => {
         stock: 25,
         sizes: ["S", "M", "38", "39"],
         colors: ["Black", "Navy blue"],
+        images: [
+          "/uploads/admin-product-one.png",
+          "/uploads/admin-product-two.png",
+        ],
         isPreOrder: true,
         preOrderAvailableAt: "2026-12-15",
       })
@@ -1098,6 +1122,10 @@ describe("marketplace API", () => {
       preOrderAvailableAt: "2026-12-15",
       sizes: ["S", "M", "38", "39"],
       colors: ["Black", "Navy blue"],
+      images: [
+        "/uploads/admin-product-one.png",
+        "/uploads/admin-product-two.png",
+      ],
     });
 
     const preOrderProducts = await request(app)
@@ -1141,6 +1169,23 @@ describe("marketplace API", () => {
     expect(updated.body.product.sizes).toEqual(["37", "38"]);
     expect(updated.body.product.colors).toEqual(["White", "Black"]);
     expect(updated.body.product.image).toBe("/uploads/admin-product.png");
+    const galleryUpdated = await request(app)
+      .patch("/api/admin/products/prod-1")
+      .set("Authorization", `Bearer ${token}`)
+      .send({
+        images: [
+          "/uploads/admin-product-view-one.png",
+          "/uploads/admin-product-view-two.png",
+        ],
+      })
+      .expect(200);
+    expect(galleryUpdated.body.product).toMatchObject({
+      image: "/uploads/admin-product-view-one.png",
+      images: [
+        "/uploads/admin-product-view-one.png",
+        "/uploads/admin-product-view-two.png",
+      ],
+    });
   });
 
   it("allows only super admins to create categories that appear in the public category list", async () => {

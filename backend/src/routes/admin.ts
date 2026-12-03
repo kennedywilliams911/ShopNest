@@ -55,7 +55,35 @@ const mapProduct = (product: any) => ({
   featured: Boolean(product.featured),
   published: Boolean(product.published),
   image: product.images?.find((image: any) => image.isPrimary)?.url ?? product.image ?? "",
+  images: product.images?.length
+    ? product.images
+        .slice()
+        .sort(
+          (a: any, b: any) =>
+            Number(b.isPrimary) - Number(a.isPrimary) ||
+            new Date(a.createdAt ?? 0).getTime() -
+              new Date(b.createdAt ?? 0).getTime(),
+        )
+        .map((image: any) => image.url)
+    : product.image
+      ? [product.image]
+      : [],
 });
+
+const adminProductImages = (body: any): string[] | undefined | null => {
+  if (body?.images !== undefined) {
+    return Array.isArray(body.images) &&
+      body.images.length > 0 &&
+      body.images.length <= 4 &&
+      body.images.every(isUploadedImageUrl)
+      ? body.images
+      : null;
+  }
+  if (body?.image !== undefined) {
+    return isUploadedImageUrl(body.image) ? [body.image] : null;
+  }
+  return undefined;
+};
 
 const parseProductValues = (value: unknown): string[] | null => {
   if (
@@ -872,8 +900,11 @@ export const registerAdminRoutes = (router: Router, store: Store) => {
     ) {
       return res.status(400).json({ error: "Unit cost must be a non-negative number." });
     }
-    if (req.body.image !== undefined && !isUploadedImageUrl(req.body.image)) {
-      return res.status(400).json({ error: "Upload a valid product image first." });
+    const imageUrls = adminProductImages(req.body);
+    if (imageUrls === null) {
+      return res
+        .status(400)
+        .json({ error: "Upload between one and four valid product images." });
     }
 
     if (await isDatabaseReady()) {
@@ -915,6 +946,16 @@ export const registerAdminRoutes = (router: Router, store: Store) => {
           featured: Boolean(req.body.featured),
           published: true,
           categoryId: categoryRecord.id,
+          ...(imageUrls
+            ? {
+                images: {
+                  create: imageUrls.map((url, index) => ({
+                    url,
+                    isPrimary: index === 0,
+                  })),
+                },
+              }
+            : {}),
           variants: {
             create: sizes.map((size) => ({
               sku: `SKU-${randomUUID()}`,
@@ -925,16 +966,6 @@ export const registerAdminRoutes = (router: Router, store: Store) => {
           },
         },
       });
-      if (req.body.image) {
-        await prisma.productImage.create({
-          data: {
-            productId: product.id,
-            url: req.body.image,
-            isPrimary: true,
-          },
-        });
-      }
-
       return res.status(201).json({
         product: {
           id: product.id,
@@ -955,7 +986,8 @@ export const registerAdminRoutes = (router: Router, store: Store) => {
           colors,
           featured: product.featured,
           published: product.published,
-          image: req.body.image ?? "",
+          image: imageUrls?.[0] ?? "",
+          images: imageUrls ?? [],
         },
       });
     }
@@ -979,7 +1011,8 @@ export const registerAdminRoutes = (router: Router, store: Store) => {
       sizes,
       featured: Boolean(req.body.featured),
       published: true,
-      image: req.body.image ?? "",
+      image: imageUrls?.[0] ?? "",
+      images: imageUrls ?? [],
     };
 
     store.products.push(product);
@@ -1096,8 +1129,11 @@ export const registerAdminRoutes = (router: Router, store: Store) => {
       ) {
         return res.status(400).json({ error: "Unit cost must be a non-negative number." });
       }
-      if (req.body?.image !== undefined && !isUploadedImageUrl(req.body.image)) {
-        return res.status(400).json({ error: "Upload a valid product image first." });
+      const imageUrls = adminProductImages(req.body);
+      if (imageUrls === null) {
+        return res
+          .status(400)
+          .json({ error: "Upload between one and four valid product images." });
       }
 
       if (await isDatabaseReady()) {
@@ -1196,6 +1232,18 @@ export const registerAdminRoutes = (router: Router, store: Store) => {
             categoryId: category?.id ?? existing.categoryId ?? undefined,
           },
         });
+        if (req.body?.images !== undefined && imageUrls) {
+          await prisma.productImage.deleteMany({
+            where: { productId: existing.id },
+          });
+          await prisma.productImage.createMany({
+            data: imageUrls.map((url, index) => ({
+              productId: existing.id,
+              url,
+              isPrimary: index === 0,
+            })),
+          });
+        }
         if (sizesProvided && productSizes) {
           const variantsToDelete = existing.variants
             .filter((variant) => !productSizes.includes(variant.name))
@@ -1233,7 +1281,7 @@ export const registerAdminRoutes = (router: Router, store: Store) => {
             });
           }
         }
-        if (req.body?.image !== undefined) {
+        if (req.body?.image !== undefined && req.body?.images === undefined) {
           await prisma.productImage.updateMany({
             where: { productId: existing.id },
             data: { isPrimary: false },
@@ -1312,7 +1360,13 @@ export const registerAdminRoutes = (router: Router, store: Store) => {
         : null;
       if (req.body?.featured !== undefined)
         product.featured = Boolean(req.body.featured);
-      if (req.body?.image !== undefined) product.image = String(req.body.image);
+      if (imageUrls && req.body?.images !== undefined) {
+        product.images = imageUrls;
+        product.image = imageUrls[0];
+      } else if (imageUrls) {
+        product.images = [...(product.images ?? (product.image ? [product.image] : [])), ...imageUrls];
+        product.image = imageUrls[0];
+      }
 
       return res.json({ product });
     },
