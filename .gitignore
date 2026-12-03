@@ -1,0 +1,19 @@
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+
+# Dependencies and generated output
+**/node_modules/
+backend/dist/
+frontend/.next/
+frontend/out/
+*.tsbuildinfo
+
+# Runtime uploads and local data
+backend/uploads/
+
+# Editor and OS files
+.vscode/
+Thumbs.db
+Desktop.ini

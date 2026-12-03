@@ -1,0 +1,3 @@
+Vendored from https://github.com/dashersw/liquid-glass-js (MIT).
+Local changes: container.js ignores <canvas> elements when snapshotting the page;
+button.js exposes Container and Button on window.LiquidGlass for the React wrapper.

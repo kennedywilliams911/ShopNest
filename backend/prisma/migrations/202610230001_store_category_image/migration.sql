@@ -1,0 +1,1 @@
+ALTER TABLE "StoreCategory" ADD COLUMN "imageUrl" TEXT;
