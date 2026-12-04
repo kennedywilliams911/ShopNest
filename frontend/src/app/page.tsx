@@ -19,19 +19,6 @@ const featuredProductPhotos: Record<string, string> = {
   "fresh-family-grocery-pack": "/category-images/groceries.jpg",
 };
 
-const pickedProductSlugs = [
-  "markethub-x12-smartphone",
-  "vivid-wireless-earbuds",
-  "markethub-pro-14-laptop",
-];
-
-const promoProductSlugs = [
-  "vivid-wireless-earbuds",
-  "fresh-family-grocery-pack",
-  "markethub-pro-14-laptop",
-  "premium-stainless-steel-wristwatch",
-];
-
 export default async function HomePage() {
   const [categories, products, stores] = await Promise.all([
     getCategories(),
@@ -42,16 +29,13 @@ export default async function HomePage() {
     (store): store is PublicStore & { logoUrl: string } =>
       store.logoUrl !== null,
   );
-  const promoProducts = promoProductSlugs.flatMap((slug) => {
-    const product = products.find((p) => p.slug === slug);
-    return product?.salePrice && product.salePrice < product.price
-      ? [product]
-      : [];
-  });
-  const picks = pickedProductSlugs.flatMap((slug) => {
-    const product = products.find((p) => p.slug === slug);
-    return product ? [product] : [];
-  });
+  const promoProducts = products.filter(
+    (product) =>
+      product.showInDealsWorthGrabbing &&
+      product.salePrice !== undefined &&
+      product.salePrice < product.price,
+  );
+  const picks = products.filter((product) => product.showInPickedForToday);
   const [lead, ...rest] = picks;
 
   return (

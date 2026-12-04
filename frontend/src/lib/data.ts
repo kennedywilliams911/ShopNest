@@ -21,6 +21,8 @@ export type StoreProduct = {
   isPreOrder?: boolean;
   preOrderAvailableAt?: string | null;
   featured: boolean;
+  showInPickedForToday?: boolean;
+  showInDealsWorthGrabbing?: boolean;
   image: string;
   images?: string[];
   sizes?: string[];
@@ -107,6 +109,7 @@ export const fallbackProducts: StoreProduct[] = [
     price: 1530000,
     stock: 18,
     featured: true,
+    showInPickedForToday: true,
     image: "/featured-products/iphone-18-pro-max.jpg",
   },
   {
@@ -120,6 +123,8 @@ export const fallbackProducts: StoreProduct[] = [
     salePrice: 29900,
     stock: 40,
     featured: true,
+    showInPickedForToday: true,
+    showInDealsWorthGrabbing: true,
     image: "/featured-products/wireless-earbuds.jpg",
   },
   {
@@ -147,6 +152,7 @@ export const fallbackProducts: StoreProduct[] = [
     salePrice: 18900,
     stock: 66,
     featured: false,
+    showInDealsWorthGrabbing: true,
     image:
       "https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=900&q=80",
   },
@@ -162,6 +168,8 @@ export const fallbackProducts: StoreProduct[] = [
     salePrice: 765000,
     stock: 8,
     featured: true,
+    showInPickedForToday: true,
+    showInDealsWorthGrabbing: true,
     image: "/featured-products/laptop.jpg",
   },
   {
@@ -175,6 +183,7 @@ export const fallbackProducts: StoreProduct[] = [
     salePrice: 166500,
     stock: 12,
     featured: true,
+    showInDealsWorthGrabbing: true,
     image: "/featured-products/premium-watch.jpg",
   },
   {

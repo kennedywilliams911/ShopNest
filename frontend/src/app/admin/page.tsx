@@ -41,6 +41,8 @@ type AdminProduct = {
   sizes?: string[];
   colors?: string[];
   featured: boolean;
+  showInPickedForToday: boolean;
+  showInDealsWorthGrabbing: boolean;
   published: boolean;
   image: string;
   images?: string[];
@@ -98,6 +100,8 @@ type Draft = {
   stock: string;
   isPreOrder: boolean;
   preOrderAvailableAt: string;
+  showInPickedForToday: boolean;
+  showInDealsWorthGrabbing: boolean;
 };
 
 type Filter = "all" | "low" | "out";
@@ -124,6 +128,8 @@ const emptyDraft: Draft = {
   stock: "0",
   isPreOrder: false,
   preOrderAvailableAt: "",
+  showInPickedForToday: false,
+  showInDealsWorthGrabbing: false,
 };
 const emptyCategoryDraft = { name: "", description: "" };
 const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
@@ -469,6 +475,8 @@ export default function AdminPage() {
       stock: String(product.stock),
       isPreOrder: product.isPreOrder,
       preOrderAvailableAt: product.preOrderAvailableAt ?? "",
+      showInPickedForToday: Boolean(product.showInPickedForToday),
+      showInDealsWorthGrabbing: Boolean(product.showInDealsWorthGrabbing),
     });
     setImageFiles([]);
     if (productImagesInputRef.current)
@@ -1153,11 +1161,57 @@ export default function AdminPage() {
                             setDraft({
                               ...draft,
                               salePrice: event.target.value,
+                              showInDealsWorthGrabbing: event.target.value
+                                ? draft.showInDealsWorthGrabbing
+                                : false,
                             })
                           }
                           className="mt-2 w-full rounded-xl border border-lagoon/20 px-4 py-3 font-normal"
                         />
                       </label>
+                      <fieldset className="md:col-span-2">
+                        <legend className="text-sm font-semibold">
+                          Homepage placement
+                        </legend>
+                        <div className="mt-2 flex flex-wrap gap-4">
+                          <label className="inline-flex items-center gap-2 text-sm font-medium">
+                            <input
+                              type="checkbox"
+                              checked={draft.showInPickedForToday}
+                              onChange={(event) =>
+                                setDraft({
+                                  ...draft,
+                                  showInPickedForToday: event.target.checked,
+                                })
+                              }
+                              className="size-4 accent-lagoon"
+                            />
+                            Picked for today
+                          </label>
+                          <label
+                            className={`inline-flex items-center gap-2 text-sm font-medium ${
+                              draft.salePrice ? "" : "text-ink/50"
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={draft.showInDealsWorthGrabbing}
+                              disabled={!draft.salePrice}
+                              onChange={(event) =>
+                                setDraft({
+                                  ...draft,
+                                  showInDealsWorthGrabbing: event.target.checked,
+                                })
+                              }
+                              className="size-4 accent-lagoon"
+                            />
+                            Deals worth grabbing
+                          </label>
+                        </div>
+                        <p className="mt-1 text-xs text-ink/60">
+                          Deals worth grabbing requires a sale price.
+                        </p>
+                      </fieldset>
                       <label className="text-sm font-semibold">
                         Unit cost (₦, optional)
                         <input

@@ -144,6 +144,8 @@ model Product {
   preOrderAvailableAt DateTime?
   lowStockThreshold   Int              @default(10)
   featured            Boolean          @default(false)
+  showInPickedForToday Boolean         @default(false)
+  showInDealsWorthGrabbing Boolean     @default(false)
   published           Boolean          @default(false)
   categoryId          String?
   category            Category?        @relation(fields: [categoryId], references: [id])

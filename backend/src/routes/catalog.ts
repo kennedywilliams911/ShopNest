@@ -35,6 +35,8 @@ export const mapProductRecord = (product: any) => {
     isPreOrder: Boolean(product.isPreOrder),
     preOrderAvailableAt: toDateOnly(product.preOrderAvailableAt),
     featured: product.featured,
+    showInPickedForToday: Boolean(product.showInPickedForToday),
+    showInDealsWorthGrabbing: Boolean(product.showInDealsWorthGrabbing),
     image,
     images: images?.length ? images : image ? [image] : [],
     sizes,

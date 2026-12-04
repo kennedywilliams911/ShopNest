@@ -163,6 +163,7 @@ async function main() {
       stock: 18,
       lowStockThreshold: 10,
       featured: true,
+      showInPickedForToday: true,
       published: true,
       category: { connect: { slug: "phones-and-tablets" } },
       brand: { connect: { slug: "markethub" } },
@@ -206,6 +207,8 @@ async function main() {
       stock: 40,
       lowStockThreshold: 8,
       featured: true,
+      showInPickedForToday: true,
+      showInDealsWorthGrabbing: true,
       published: true,
       category: { connect: { slug: "electronics" } },
       brand: { connect: { slug: "vivid" } },
@@ -226,6 +229,8 @@ async function main() {
       lowStockThreshold: 3,
       categorySlug: "electronics",
       image: "/featured-products/laptop.jpg",
+      showInPickedForToday: true,
+      showInDealsWorthGrabbing: true,
     },
     {
       name: "Premium Stainless-Steel Wristwatch",
@@ -239,6 +244,7 @@ async function main() {
       lowStockThreshold: 3,
       categorySlug: "fashion",
       image: "/featured-products/premium-watch.jpg",
+      showInDealsWorthGrabbing: true,
     },
     {
       name: "Designer Eau de Parfum, 100ml",
@@ -268,6 +274,8 @@ async function main() {
       lowStockThreshold: 8,
       categorySlug: "electronics",
       image: "/featured-products/wireless-earbuds.jpg",
+      showInPickedForToday: true,
+      showInDealsWorthGrabbing: true,
     },
     {
       name: "Fresh Family Grocery Pack",
@@ -281,6 +289,7 @@ async function main() {
       lowStockThreshold: 10,
       categorySlug: "groceries",
       image: "/category-images/groceries.jpg",
+      showInDealsWorthGrabbing: true,
     },
   ];
 
@@ -289,10 +298,14 @@ async function main() {
       ...product,
       featured: true,
       originalPrice: product.originalPrice ?? null,
+      showInPickedForToday: product.showInPickedForToday ?? false,
+      showInDealsWorthGrabbing: product.showInDealsWorthGrabbing ?? false,
     })),
     ...legacyCatalogProducts.map((product) => ({
       ...product,
       featured: product.slug === "vivid-wireless-earbuds",
+      showInPickedForToday: product.showInPickedForToday ?? false,
+      showInDealsWorthGrabbing: product.showInDealsWorthGrabbing ?? false,
     })),
     ...catalogProducts.map((product) => ({
       name: product.name,
@@ -307,6 +320,8 @@ async function main() {
       categorySlug: product.category,
       image: product.image ?? "",
       featured: product.featured,
+      showInPickedForToday: false,
+      showInDealsWorthGrabbing: false,
     })),
   ];
 
@@ -338,6 +353,8 @@ async function main() {
         stock: product.stock,
         lowStockThreshold: product.lowStockThreshold,
         featured: product.featured,
+        showInPickedForToday: product.showInPickedForToday,
+        showInDealsWorthGrabbing: product.showInDealsWorthGrabbing,
         published: true,
         category: { connect: { slug: product.categorySlug } },
         brand: { connect: { slug: "markethub" } },

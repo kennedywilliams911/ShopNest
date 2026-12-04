@@ -60,6 +60,8 @@ export type ProductRecord = {
   isPreOrder?: boolean;
   preOrderAvailableAt?: string | null;
   featured: boolean;
+  showInPickedForToday?: boolean;
+  showInDealsWorthGrabbing?: boolean;
   image?: string;
   images?: string[];
   sizes?: string[];
@@ -341,6 +343,7 @@ export const createMemoryStore = (): Store => ({
       price: 1530000,
       stock: 18,
       featured: true,
+      showInPickedForToday: true,
       image: "/featured-products/iphone-18-pro-max.jpg",
     },
     {
@@ -354,6 +357,8 @@ export const createMemoryStore = (): Store => ({
       salePrice: 29900,
       stock: 40,
       featured: true,
+      showInPickedForToday: true,
+      showInDealsWorthGrabbing: true,
       image: "/featured-products/wireless-earbuds.jpg",
     },
     {
@@ -368,6 +373,8 @@ export const createMemoryStore = (): Store => ({
       salePrice: 765000,
       stock: 8,
       featured: true,
+      showInPickedForToday: true,
+      showInDealsWorthGrabbing: true,
       image: "/featured-products/laptop.jpg",
     },
     {
@@ -381,6 +388,7 @@ export const createMemoryStore = (): Store => ({
       salePrice: 166500,
       stock: 12,
       featured: true,
+      showInDealsWorthGrabbing: true,
       image: "/featured-products/premium-watch.jpg",
     },
     {
@@ -408,6 +416,7 @@ export const createMemoryStore = (): Store => ({
       salePrice: 18900,
       stock: 66,
       featured: false,
+      showInDealsWorthGrabbing: true,
       image: "/category-images/groceries.jpg",
     },
     ...catalogProducts,

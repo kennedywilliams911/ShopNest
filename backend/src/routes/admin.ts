@@ -53,6 +53,8 @@ const mapProduct = (product: any) => ({
     product.sizes ??
     [],
   featured: Boolean(product.featured),
+  showInPickedForToday: Boolean(product.showInPickedForToday),
+  showInDealsWorthGrabbing: Boolean(product.showInDealsWorthGrabbing),
   published: Boolean(product.published),
   image: product.images?.find((image: any) => image.isPrimary)?.url ?? product.image ?? "",
   images: product.images?.length
@@ -861,6 +863,16 @@ export const registerAdminRoutes = (router: Router, store: Store) => {
     ) {
       return res.status(400).json({ error: "Pre-order must be true or false." });
     }
+    if (
+      (req.body.showInPickedForToday !== undefined &&
+        typeof req.body.showInPickedForToday !== "boolean") ||
+      (req.body.showInDealsWorthGrabbing !== undefined &&
+        typeof req.body.showInDealsWorthGrabbing !== "boolean")
+    ) {
+      return res.status(400).json({
+        error: "Homepage product placements must be true or false.",
+      });
+    }
     const rawAvailabilityDate = req.body.preOrderAvailableAt;
     const preOrderAvailableAt =
       rawAvailabilityDate === null || rawAvailabilityDate === ""
@@ -891,6 +903,17 @@ export const registerAdminRoutes = (router: Router, store: Store) => {
     ) {
       return res.status(400).json({
         error: "Sale price must be a positive amount lower than the regular price.",
+      });
+    }
+    const showInPickedForToday = req.body.showInPickedForToday ?? false;
+    const showInDealsWorthGrabbing =
+      req.body.showInDealsWorthGrabbing ?? false;
+    if (
+      showInDealsWorthGrabbing &&
+      (!req.body.salePrice || Number(req.body.salePrice) >= Number(price))
+    ) {
+      return res.status(400).json({
+        error: "Set a sale price lower than the regular price before featuring a product in Deals worth grabbing.",
       });
     }
     if (
@@ -944,6 +967,8 @@ export const registerAdminRoutes = (router: Router, store: Store) => {
           isPreOrder,
           preOrderAvailableAt: isPreOrder ? preOrderAvailableAt : null,
           featured: Boolean(req.body.featured),
+          showInPickedForToday,
+          showInDealsWorthGrabbing,
           published: true,
           categoryId: categoryRecord.id,
           ...(imageUrls
@@ -985,6 +1010,8 @@ export const registerAdminRoutes = (router: Router, store: Store) => {
           sizes,
           colors,
           featured: product.featured,
+          showInPickedForToday: product.showInPickedForToday,
+          showInDealsWorthGrabbing: product.showInDealsWorthGrabbing,
           published: product.published,
           image: imageUrls?.[0] ?? "",
           images: imageUrls ?? [],
@@ -1010,6 +1037,8 @@ export const registerAdminRoutes = (router: Router, store: Store) => {
         : null,
       sizes,
       featured: Boolean(req.body.featured),
+      showInPickedForToday,
+      showInDealsWorthGrabbing,
       published: true,
       image: imageUrls?.[0] ?? "",
       images: imageUrls ?? [],
@@ -1090,6 +1119,16 @@ export const registerAdminRoutes = (router: Router, store: Store) => {
       ) {
         return res.status(400).json({ error: "Pre-order must be true or false." });
       }
+      if (
+        (req.body?.showInPickedForToday !== undefined &&
+          typeof req.body.showInPickedForToday !== "boolean") ||
+        (req.body?.showInDealsWorthGrabbing !== undefined &&
+          typeof req.body.showInDealsWorthGrabbing !== "boolean")
+      ) {
+        return res.status(400).json({
+          error: "Homepage product placements must be true or false.",
+        });
+      }
       const availabilityDateProvided =
         req.body?.preOrderAvailableAt !== undefined;
       const rawAvailabilityDate = req.body?.preOrderAvailableAt;
@@ -1162,6 +1201,32 @@ export const registerAdminRoutes = (router: Router, store: Store) => {
           return res.status(404).json({ error: "Product not found." });
         }
 
+        const nextShowInDealsWorthGrabbing =
+          req.body?.showInDealsWorthGrabbing !== undefined
+            ? req.body.showInDealsWorthGrabbing
+            : existing.showInDealsWorthGrabbing;
+        const nextRegularPrice = Number(
+          req.body?.price ?? existing.originalPrice ?? existing.price,
+        );
+        const nextSalePrice =
+          req.body?.salePrice !== undefined
+            ? req.body.salePrice === null
+              ? null
+              : Number(req.body.salePrice)
+            : req.body?.price !== undefined
+              ? null
+              : existing.originalPrice !== null
+                ? Number(existing.price)
+                : null;
+        if (
+          nextShowInDealsWorthGrabbing &&
+          (nextSalePrice === null || nextSalePrice >= nextRegularPrice)
+        ) {
+          return res.status(400).json({
+            error: "Set a sale price lower than the regular price before featuring a product in Deals worth grabbing.",
+          });
+        }
+
         const nextIsPreOrder =
           req.body?.isPreOrder !== undefined
             ? req.body.isPreOrder
@@ -1224,6 +1289,14 @@ export const registerAdminRoutes = (router: Router, store: Store) => {
             featured:
               req.body?.featured !== undefined
                 ? Boolean(req.body.featured)
+                : undefined,
+            showInPickedForToday:
+              req.body?.showInPickedForToday !== undefined
+                ? req.body.showInPickedForToday
+                : undefined,
+            showInDealsWorthGrabbing:
+              req.body?.showInDealsWorthGrabbing !== undefined
+                ? req.body.showInDealsWorthGrabbing
                 : undefined,
             published:
               req.body?.published !== undefined
@@ -1320,6 +1393,29 @@ export const registerAdminRoutes = (router: Router, store: Store) => {
         return res.status(404).json({ error: "Product not found." });
       }
 
+      const nextShowInDealsWorthGrabbing =
+        req.body?.showInDealsWorthGrabbing !== undefined
+          ? req.body.showInDealsWorthGrabbing
+          : Boolean(product.showInDealsWorthGrabbing);
+      const nextRegularPrice =
+        req.body?.price !== undefined ? Number(req.body.price) : product.price;
+      const nextSalePrice =
+        req.body?.salePrice !== undefined
+          ? req.body.salePrice === null
+            ? null
+            : Number(req.body.salePrice)
+          : req.body?.price !== undefined
+            ? null
+            : product.salePrice ?? null;
+      if (
+        nextShowInDealsWorthGrabbing &&
+        (nextSalePrice === null || nextSalePrice >= nextRegularPrice)
+      ) {
+        return res.status(400).json({
+          error: "Set a sale price lower than the regular price before featuring a product in Deals worth grabbing.",
+        });
+      }
+
       const nextIsPreOrder =
         req.body?.isPreOrder !== undefined
           ? req.body.isPreOrder
@@ -1346,7 +1442,7 @@ export const registerAdminRoutes = (router: Router, store: Store) => {
           req.body.salePrice === null
             ? undefined
             : Number(req.body.salePrice) || undefined;
-      }
+      } else if (req.body?.price !== undefined) product.salePrice = undefined;
       if (req.body?.stock !== undefined) product.stock = Number(req.body.stock);
       if (req.body?.unitCost !== undefined) {
         product.unitCost = req.body.unitCost === null ? null : Number(req.body.unitCost);
@@ -1360,6 +1456,10 @@ export const registerAdminRoutes = (router: Router, store: Store) => {
         : null;
       if (req.body?.featured !== undefined)
         product.featured = Boolean(req.body.featured);
+      if (req.body?.showInPickedForToday !== undefined)
+        product.showInPickedForToday = req.body.showInPickedForToday;
+      if (req.body?.showInDealsWorthGrabbing !== undefined)
+        product.showInDealsWorthGrabbing = req.body.showInDealsWorthGrabbing;
       if (imageUrls && req.body?.images !== undefined) {
         product.images = imageUrls;
         product.image = imageUrls[0];

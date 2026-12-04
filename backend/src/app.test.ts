@@ -1095,6 +1095,20 @@ describe("marketplace API", () => {
       })
       .expect(400);
 
+    await request(app)
+      .post("/api/admin/products")
+      .set("Authorization", `Bearer ${token}`)
+      .send({
+        name: "Invalid Homepage Deal",
+        description: "A deal without a discount",
+        shortDescription: "A product that cannot be featured as a deal.",
+        price: 12000,
+        category: "electronics",
+        stock: 25,
+        showInDealsWorthGrabbing: true,
+      })
+      .expect(400);
+
     const created = await request(app)
       .post("/api/admin/products")
       .set("Authorization", `Bearer ${token}`)
@@ -1103,10 +1117,13 @@ describe("marketplace API", () => {
         description: "Created by admin",
         shortDescription: "Lightweight, everyday product.",
         price: 12000,
+        salePrice: 10000,
         category: "electronics",
         stock: 25,
         sizes: ["S", "M", "38", "39"],
         colors: ["Black", "Navy blue"],
+        showInPickedForToday: true,
+        showInDealsWorthGrabbing: true,
         images: [
           "/uploads/admin-product-one.png",
           "/uploads/admin-product-two.png",
@@ -1120,12 +1137,21 @@ describe("marketplace API", () => {
       shortDescription: "Lightweight, everyday product.",
       isPreOrder: true,
       preOrderAvailableAt: "2026-12-15",
+      showInPickedForToday: true,
+      showInDealsWorthGrabbing: true,
       sizes: ["S", "M", "38", "39"],
       colors: ["Black", "Navy blue"],
       images: [
         "/uploads/admin-product-one.png",
         "/uploads/admin-product-two.png",
       ],
+    });
+    const publicProduct = await request(app)
+      .get(`/api/products/${created.body.product.slug}`)
+      .expect(200);
+    expect(publicProduct.body.product).toMatchObject({
+      showInPickedForToday: true,
+      showInDealsWorthGrabbing: true,
     });
 
     const preOrderProducts = await request(app)
@@ -1146,6 +1172,25 @@ describe("marketplace API", () => {
         (product: { isPreOrder: boolean }) => product.isPreOrder,
       ),
     ).toBe(true);
+
+    await request(app)
+      .patch(`/api/admin/products/${created.body.product.id}`)
+      .set("Authorization", `Bearer ${token}`)
+      .send({ price: 13000 })
+      .expect(400);
+
+    const placementUpdated = await request(app)
+      .patch(`/api/admin/products/${created.body.product.id}`)
+      .set("Authorization", `Bearer ${token}`)
+      .send({
+        showInPickedForToday: false,
+        showInDealsWorthGrabbing: false,
+      })
+      .expect(200);
+    expect(placementUpdated.body.product).toMatchObject({
+      showInPickedForToday: false,
+      showInDealsWorthGrabbing: false,
+    });
 
     const updated = await request(app)
       .patch("/api/admin/products/prod-1")
