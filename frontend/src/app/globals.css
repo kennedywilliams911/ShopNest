@@ -54,7 +54,7 @@ h1, h2, h3 {
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
-  .preorder-pulse { animation: none !important; }
+  .preorder-pulse, .category-marquee { animation: none !important; }
 }
 
 .container-shell {
@@ -110,6 +110,28 @@ h1, h2, h3 {
 
 .preorder-pulse {
   animation: preorder-pulse 2.4s ease-out infinite;
+}
+
+.category-marquee {
+  animation: category-marquee 45s linear infinite;
+}
+
+.category-marquee:hover,
+.category-marquee:focus-within {
+  animation-play-state: paused;
+}
+
+.category-navigation:focus-within {
+  overflow-x: auto;
+}
+
+.category-navigation:focus-within .category-marquee {
+  animation: none;
+}
+
+@keyframes category-marquee {
+  from { transform: translateX(-50%); }
+  to { transform: translateX(0); }
 }
 
 /* liquid-glass-js buttons: match the site type. */

@@ -358,23 +358,34 @@ export function SiteHeader() {
         </nav>
         <nav
           aria-label="Shop by category"
-          className={`order-5 flex w-full min-w-0 gap-1 overflow-x-auto border-t px-1 pt-2 ${
+          className={`category-navigation order-5 w-full min-w-0 overflow-hidden border-t px-1 pt-2 ${
             lightText
               ? "border-white/20 text-white"
               : "border-lagoon/10 text-ink"
           }`}
         >
-          {categories.map((category) => (
-            <Link
-              key={category.id}
-              href={`/category/${category.slug}`}
-              className={`inline-flex min-h-10 shrink-0 items-center rounded-full px-3 py-2 text-xs font-medium transition-colors sm:text-sm ${
-                lightText ? "hover:bg-white/15" : "hover:bg-lagoon/10"
-              }`}
-            >
-              {category.name}
-            </Link>
-          ))}
+          <div className="category-marquee flex w-max">
+            {[0, 1].map((copy) => (
+              <div
+                key={copy}
+                aria-hidden={copy === 1}
+                className="flex shrink-0 gap-1 pr-1"
+              >
+                {categories.map((category) => (
+                  <Link
+                    key={category.id}
+                    href={`/category/${category.slug}`}
+                    tabIndex={copy === 1 ? -1 : undefined}
+                    className={`inline-flex min-h-10 shrink-0 items-center rounded-full px-3 py-2 text-xs font-medium transition-colors sm:text-sm ${
+                      lightText ? "hover:bg-white/15" : "hover:bg-lagoon/10"
+                    }`}
+                  >
+                    {category.name}
+                  </Link>
+                ))}
+              </div>
+            ))}
+          </div>
         </nav>
       </div>
     </header>
