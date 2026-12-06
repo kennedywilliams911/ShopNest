@@ -59,6 +59,21 @@ export async function getProducts(): Promise<StoreProduct[]> {
   }
 }
 
+export async function getHomepageProducts(): Promise<StoreProduct[]> {
+  try {
+    const payload = await fetchJson<{ products: StoreProduct[] }>(
+      "/api/products?homepage=true",
+      0,
+    );
+    return payload.products ?? [];
+  } catch {
+    return fallbackProducts.filter(
+      (product) =>
+        product.showInPickedForToday || product.showInDealsWorthGrabbing,
+    );
+  }
+}
+
 export async function getPreOrderProducts(): Promise<StoreProduct[]> {
   try {
     const payload = await fetchJson<{ products: StoreProduct[] }>(

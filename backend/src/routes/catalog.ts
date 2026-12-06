@@ -147,10 +147,38 @@ export const registerCatalogRoutes = (router: Router, store: Store) => {
     const search = String(req.query.search ?? "").toLowerCase();
     const category = String(req.query.category ?? "").toLowerCase();
     const preOrderOnly = req.query.preOrder === "true";
+    const homepageOnly = req.query.homepage === "true";
     const page = Number(req.query.page ?? 1);
     const limit = Number(req.query.limit ?? 20);
 
     if (await isDatabaseReady()) {
+      if (homepageOnly) {
+        const where = {
+          published: true,
+          OR: [
+            { showInPickedForToday: true },
+            { showInDealsWorthGrabbing: true },
+          ],
+        };
+        const products = await prisma.product.findMany({
+          where,
+          include: {
+            category: true,
+            storeCategory: true,
+            images: true,
+            variants: true,
+          },
+          orderBy: { createdAt: "desc" },
+        });
+
+        return res.json({
+          products: products.map(mapProductRecord),
+          page: 1,
+          total: products.length,
+          limit: products.length,
+        });
+      }
+
       const where: Record<string, unknown> = {
         published: true,
         ...(preOrderOnly ? { isPreOrder: true } : {}),
@@ -210,6 +238,20 @@ export const registerCatalogRoutes = (router: Router, store: Store) => {
         page,
         total,
         limit,
+      });
+    }
+
+    if (homepageOnly) {
+      const products = store.products.filter(
+        (product) =>
+          product.published !== false &&
+          (product.showInPickedForToday || product.showInDealsWorthGrabbing),
+      );
+      return res.json({
+        products,
+        page: 1,
+        total: products.length,
+        limit: products.length,
       });
     }
 

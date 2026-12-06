@@ -166,6 +166,49 @@ describe("customer product reviews", () => {
 });
 
 describe("marketplace API", () => {
+  it("returns selected homepage products independently of catalog pagination", async () => {
+    const store = createMemoryStore();
+    const selectedProduct = store.products.find(
+      (product) => product.showInPickedForToday,
+    );
+    if (!selectedProduct) throw new Error("Expected a seeded homepage pick.");
+
+    store.products.unshift(
+      ...Array.from({ length: 101 }, (_, index) => ({
+        ...selectedProduct,
+        id: `unselected-${index}`,
+        slug: `unselected-${index}`,
+        showInPickedForToday: false,
+        showInDealsWorthGrabbing: false,
+      })),
+    );
+
+    const app = createApp(store);
+    const catalogPage = await request(app)
+      .get("/api/products?limit=100")
+      .expect(200);
+    expect(
+      catalogPage.body.products.some(
+        (product: { id: string }) => product.id === selectedProduct.id,
+      ),
+    ).toBe(false);
+
+    const homepageProducts = await request(app)
+      .get("/api/products?homepage=true")
+      .expect(200);
+    expect(
+      homepageProducts.body.products.some(
+        (product: { id: string }) => product.id === selectedProduct.id,
+      ),
+    ).toBe(true);
+    expect(
+      homepageProducts.body.products.every(
+        (product: { showInPickedForToday?: boolean; showInDealsWorthGrabbing?: boolean }) =>
+          product.showInPickedForToday || product.showInDealsWorthGrabbing,
+      ),
+    ).toBe(true);
+  });
+
   it("collects consented analytics and only advances the funnel in order", async () => {
     const store = await makeStoreWithAdmin();
     const app = createApp(store);

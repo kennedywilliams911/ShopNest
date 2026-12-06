@@ -2,6 +2,7 @@ import Link from "next/link";
 import Image from "next/image";
 import {
   getCategories,
+  getHomepageProducts,
   getProducts,
   getStores,
   type PublicStore,
@@ -20,22 +21,25 @@ const featuredProductPhotos: Record<string, string> = {
 };
 
 export default async function HomePage() {
-  const [categories, products, stores] = await Promise.all([
+  const [categories, products, homepageProducts, stores] = await Promise.all([
     getCategories(),
     getProducts(),
+    getHomepageProducts(),
     getStores(),
   ]);
   const storesWithImages = stores.filter(
     (store): store is PublicStore & { logoUrl: string } =>
       store.logoUrl !== null,
   );
-  const promoProducts = products.filter(
+  const promoProducts = homepageProducts.filter(
     (product) =>
       product.showInDealsWorthGrabbing &&
       product.salePrice !== undefined &&
       product.salePrice < product.price,
   );
-  const picks = products.filter((product) => product.showInPickedForToday);
+  const picks = homepageProducts.filter(
+    (product) => product.showInPickedForToday,
+  );
   const [lead, ...rest] = picks;
 
   return (
