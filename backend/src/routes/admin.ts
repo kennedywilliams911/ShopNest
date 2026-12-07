@@ -1213,11 +1213,9 @@ export const registerAdminRoutes = (router: Router, store: Store) => {
             ? req.body.salePrice === null
               ? null
               : Number(req.body.salePrice)
-            : req.body?.price !== undefined
-              ? null
-              : existing.originalPrice !== null
-                ? Number(existing.price)
-                : null;
+            : existing.originalPrice !== null
+              ? Number(existing.price)
+              : null;
         if (
           nextShowInDealsWorthGrabbing &&
           (nextSalePrice === null || nextSalePrice >= nextRegularPrice)
@@ -1257,7 +1255,9 @@ export const registerAdminRoutes = (router: Router, store: Store) => {
                   ? Number(req.body.price ?? existing.price)
                   : Number(req.body.salePrice)
                 : req.body?.price !== undefined
-                  ? Number(req.body.price)
+                  ? existing.originalPrice !== null
+                    ? Number(existing.price)
+                    : Number(req.body.price)
                   : undefined,
             originalPrice:
               req.body?.salePrice !== undefined
@@ -1265,7 +1265,9 @@ export const registerAdminRoutes = (router: Router, store: Store) => {
                   ? null
                   : Number(req.body.price)
                 : req.body?.price !== undefined
-                  ? null
+                  ? existing.originalPrice !== null
+                    ? Number(req.body.price)
+                    : null
                   : undefined,
             unitCost: req.body?.unitCost !== undefined
               ? req.body.unitCost === null
@@ -1404,9 +1406,7 @@ export const registerAdminRoutes = (router: Router, store: Store) => {
           ? req.body.salePrice === null
             ? null
             : Number(req.body.salePrice)
-          : req.body?.price !== undefined
-            ? null
-            : product.salePrice ?? null;
+          : product.salePrice ?? null;
       if (
         nextShowInDealsWorthGrabbing &&
         (nextSalePrice === null || nextSalePrice >= nextRegularPrice)
@@ -1442,7 +1442,7 @@ export const registerAdminRoutes = (router: Router, store: Store) => {
           req.body.salePrice === null
             ? undefined
             : Number(req.body.salePrice) || undefined;
-      } else if (req.body?.price !== undefined) product.salePrice = undefined;
+      }
       if (req.body?.stock !== undefined) product.stock = Number(req.body.stock);
       if (req.body?.unitCost !== undefined) {
         product.unitCost = req.body.unitCost === null ? null : Number(req.body.unitCost);

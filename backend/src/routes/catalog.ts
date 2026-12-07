@@ -3,7 +3,57 @@ import { prisma } from "../lib/prisma.js";
 import { isDatabaseReady, type Store } from "../lib/store.js";
 import { toDateOnly } from "../lib/date-only.js";
 
-export const mapProductRecord = (product: any) => {
+type ProductRating = { count: number; average: number };
+
+const getDatabaseProductRatings = async (
+  productIds: string[],
+): Promise<Map<string, ProductRating>> => {
+  if (!productIds.length) return new Map();
+  const summaries = await prisma.review.groupBy({
+    by: ["productId"],
+    where: {
+      productId: { in: productIds },
+      approved: true,
+      rating: { not: null },
+    },
+    _avg: { rating: true },
+    _count: { _all: true },
+  });
+  return new Map(
+    summaries.map((summary) => [
+      summary.productId,
+      {
+        count: summary._count._all,
+        average: summary._avg.rating ?? 0,
+      },
+    ]),
+  );
+};
+
+const withMemoryProductRating = (
+  product: Store["products"][number],
+  store: Store,
+) => {
+  const ratings = store.reviews
+    .filter(
+      (review) =>
+        review.productId === product.id &&
+        review.approved &&
+        review.rating !== null,
+    )
+    .map((review) => review.rating as number);
+  return {
+    ...product,
+    rating: {
+      count: ratings.length,
+      average: ratings.length
+        ? ratings.reduce((sum, rating) => sum + rating, 0) / ratings.length
+        : 0,
+    },
+  };
+};
+
+export const mapProductRecord = (product: any, rating?: ProductRating) => {
   const images = product.images
     ?.slice()
     .sort(
@@ -37,6 +87,7 @@ export const mapProductRecord = (product: any) => {
     featured: product.featured,
     showInPickedForToday: Boolean(product.showInPickedForToday),
     showInDealsWorthGrabbing: Boolean(product.showInDealsWorthGrabbing),
+    ...(rating ? { rating } : {}),
     image,
     images: images?.length ? images : image ? [image] : [],
     sizes,
@@ -170,9 +221,14 @@ export const registerCatalogRoutes = (router: Router, store: Store) => {
           },
           orderBy: { createdAt: "desc" },
         });
+        const ratings = await getDatabaseProductRatings(
+          products.map((product) => product.id),
+        );
 
         return res.json({
-          products: products.map(mapProductRecord),
+          products: products.map((product) =>
+            mapProductRecord(product, ratings.get(product.id)),
+          ),
           page: 1,
           total: products.length,
           limit: products.length,
@@ -232,9 +288,14 @@ export const registerCatalogRoutes = (router: Router, store: Store) => {
         }),
         prisma.product.count({ where }),
       ]);
+      const ratings = await getDatabaseProductRatings(
+        products.map((product) => product.id),
+      );
 
       return res.json({
-        products: products.map(mapProductRecord),
+        products: products.map((product) =>
+          mapProductRecord(product, ratings.get(product.id)),
+        ),
         page,
         total,
         limit,
@@ -248,7 +309,9 @@ export const registerCatalogRoutes = (router: Router, store: Store) => {
           (product.showInPickedForToday || product.showInDealsWorthGrabbing),
       );
       return res.json({
-        products,
+        products: products.map((product) =>
+          withMemoryProductRating(product, store),
+        ),
         page: 1,
         total: products.length,
         limit: products.length,
@@ -269,7 +332,9 @@ export const registerCatalogRoutes = (router: Router, store: Store) => {
 
     const start = (page - 1) * limit;
     return res.json({
-      products: filtered.slice(start, start + limit),
+      products: filtered
+        .slice(start, start + limit)
+        .map((product) => withMemoryProductRating(product, store)),
       page,
       total: filtered.length,
       limit,
@@ -296,7 +361,10 @@ export const registerCatalogRoutes = (router: Router, store: Store) => {
         return res.status(404).json({ error: "Product not found." });
       }
 
-      return res.json({ product: mapProductRecord(product) });
+      const ratings = await getDatabaseProductRatings([product.id]);
+      return res.json({
+        product: mapProductRecord(product, ratings.get(product.id)),
+      });
     }
 
     const product = store.products.find((entry) => entry.slug === slug);
@@ -304,7 +372,7 @@ export const registerCatalogRoutes = (router: Router, store: Store) => {
       return res.status(404).json({ error: "Product not found." });
     }
 
-    return res.json({ product });
+    return res.json({ product: withMemoryProductRating(product, store) });
   });
 
   router.get("/api/stores/:slug", async (req: Request, res: Response) => {
@@ -333,6 +401,9 @@ export const registerCatalogRoutes = (router: Router, store: Store) => {
       });
       if (!sellerStore)
         return res.status(404).json({ error: "Store not found." });
+      const ratings = await getDatabaseProductRatings(
+        sellerStore.products.map((product) => product.id),
+      );
       return res.json({
         store: {
           id: sellerStore.id,
@@ -352,7 +423,9 @@ export const registerCatalogRoutes = (router: Router, store: Store) => {
             imageUrl,
           }),
         ),
-        products: sellerStore.products.map(mapProductRecord),
+        products: sellerStore.products.map((product) =>
+          mapProductRecord(product, ratings.get(product.id)),
+        ),
       });
     }
     const sellerStore = store.stores.find((entry) => entry.slug === slug);
@@ -374,7 +447,7 @@ export const registerCatalogRoutes = (router: Router, store: Store) => {
       products: store.products.filter(
         (product) =>
           product.storeId === sellerStore.id && product.published !== false,
-      ),
+      ).map((product) => withMemoryProductRating(product, store)),
     });
   });
 

@@ -29,15 +29,15 @@ export default async function StorePage({
           description: `Explore ${name.toLowerCase()} from ${result.store.name}.`,
         };
       });
-  const featuredProducts = result.products.filter(
-    (product) => product.featured,
-  );
-  const picks = (
-    featuredProducts.length ? featuredProducts : result.products
-  ).slice(0, 3);
+  const picks = result.products
+    .filter((product) => product.showInPickedForToday)
+    .slice(0, 3);
   const [lead, ...rest] = picks;
   const deals = result.products.filter(
-    (product) => product.salePrice != null && product.salePrice < product.price,
+    (product) =>
+      product.showInDealsWorthGrabbing &&
+      product.salePrice != null &&
+      product.salePrice < product.price,
   );
 
   return (
@@ -100,10 +100,8 @@ export default async function StorePage({
               See all products
             </Link>
           </div>
-          <div className="mt-6 grid gap-x-6 gap-y-8 sm:mt-8 sm:gap-y-10 lg:grid-cols-[1.15fr_1fr_1fr]">
-            <div className="lg:row-span-2">
-              <ProductCard product={lead} big />
-            </div>
+          <div className="mt-6 grid gap-x-6 gap-y-8 sm:mt-8 sm:gap-y-10 lg:grid-cols-3">
+            <ProductCard product={lead} />
             {rest.map((product) => (
               <ProductCard key={product.id} product={product} />
             ))}

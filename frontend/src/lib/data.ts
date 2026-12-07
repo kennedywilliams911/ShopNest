@@ -23,6 +23,10 @@ export type StoreProduct = {
   featured: boolean;
   showInPickedForToday?: boolean;
   showInDealsWorthGrabbing?: boolean;
+  rating?: {
+    count: number;
+    average: number;
+  };
   image: string;
   images?: string[];
   sizes?: string[];

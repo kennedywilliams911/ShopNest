@@ -8,6 +8,7 @@ import { ProductImageGallery } from "@/components/product-image-gallery";
 import { WishlistButton } from "@/components/wishlist-button";
 import { AnalyticsEvent } from "@/components/analytics-event";
 import { ProductReviews } from "@/components/product-reviews";
+import { ProductRatingSummary } from "@/components/product-rating-summary";
 
 export default async function ProductDetailPage({ params }: { params: { slug: string } }) {
   const product = await getProductBySlug(params.slug);
@@ -31,7 +32,7 @@ export default async function ProductDetailPage({ params }: { params: { slug: st
       </nav>
 
       <div className="mt-5 grid items-start gap-6 sm:mt-7 sm:gap-10 lg:grid-cols-[minmax(0,1.15fr)_minmax(20rem,0.85fr)]">
-        <div className="gradient-poster rounded-[26px] p-2.5 sm:rounded-[40px] sm:p-5">
+        <div className="gradient-poster rounded-[26px] p-1.5 sm:rounded-[40px] sm:p-2">
           <ProductImageGallery
             image={product.image}
             images={product.images}
@@ -66,6 +67,7 @@ export default async function ProductDetailPage({ params }: { params: { slug: st
               {description}
             </p>
           </section>
+          <ProductRatingSummary slug={product.slug} />
 
           {product.sizes && product.sizes.length > 0 && (
             <div className="mt-5">

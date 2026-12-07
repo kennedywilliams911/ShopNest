@@ -68,6 +68,10 @@ export type ProductRecord = {
   published?: boolean;
   storeId?: string;
   storeCategory?: string;
+  rating?: {
+    count: number;
+    average: number;
+  };
 };
 
 export type CartItemRecord = {

@@ -158,14 +158,11 @@ export default async function HomePage() {
               See all products
             </Link>
           </div>
-          <div className="mt-6 grid gap-x-6 gap-y-8 sm:mt-8 sm:gap-y-10 lg:grid-cols-[1.15fr_1fr_1fr]">
-            <div className="lg:row-span-2">
-              <ProductCard
-                product={lead}
-                imageSrc={featuredProductPhotos[lead.slug] ?? lead.image}
-                big
-              />
-            </div>
+          <div className="mt-6 grid gap-x-6 gap-y-8 sm:mt-8 sm:gap-y-10 lg:grid-cols-3">
+            <ProductCard
+              product={lead}
+              imageSrc={featuredProductPhotos[lead.slug] ?? lead.image}
+            />
             {rest.map((p) => (
               <ProductCard
                 key={p.id}

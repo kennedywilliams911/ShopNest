@@ -155,6 +155,15 @@ describe("customer product reviews", () => {
     expect(listed.body.reviews).toHaveLength(1);
     expect(listed.body.rating).toEqual({ count: 1, average: 5 });
 
+    const catalog = await request(app)
+      .get("/api/products?limit=100")
+      .expect(200);
+    expect(
+      catalog.body.products.find(
+        (product: { slug: string }) => product.slug === slug,
+      ).rating,
+    ).toEqual({ count: 1, average: 5 });
+
     await register(app, "another-reviewer@example.com").expect(201);
     const anotherReviewer = await login(app, "another-reviewer@example.com");
     await request(app)
@@ -1220,7 +1229,7 @@ describe("marketplace API", () => {
       .patch(`/api/admin/products/${created.body.product.id}`)
       .set("Authorization", `Bearer ${token}`)
       .send({ price: 13000 })
-      .expect(400);
+      .expect(200);
 
     const placementUpdated = await request(app)
       .patch(`/api/admin/products/${created.body.product.id}`)

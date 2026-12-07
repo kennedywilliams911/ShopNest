@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
 import Image from "next/image";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
+import { useImageSlideshow } from "@/hooks/use-image-slideshow";
 import { productImageUrl } from "@/lib/data";
 
 export function ProductImageGallery({
@@ -15,7 +15,8 @@ export function ProductImageGallery({
   name: string;
 }) {
   const slides = [...new Set([...(images ?? []), image].filter(Boolean))];
-  const [activeIndex, setActiveIndex] = useState(0);
+  const { activeIndex, setActiveIndex, isPlaying, setIsPlaying } =
+    useImageSlideshow(slides.length);
   const activeImage = slides[activeIndex] ?? image;
 
   if (!activeImage) return null;
@@ -37,6 +38,15 @@ export function ProductImageGallery({
         />
         {slides.length > 1 && (
           <>
+            <button
+              type="button"
+              onClick={() => setIsPlaying((playing) => !playing)}
+              aria-label={isPlaying ? "Pause product image slideshow" : "Play product image slideshow"}
+              aria-pressed={!isPlaying}
+              className="absolute bottom-3 left-3 grid h-10 w-10 place-items-center rounded-full bg-white/90 text-ink shadow hover:bg-white"
+            >
+              {isPlaying ? <Pause size={18} aria-hidden="true" /> : <Play size={18} aria-hidden="true" />}
+            </button>
             <button
               type="button"
               onClick={() => showImage(activeIndex - 1)}
