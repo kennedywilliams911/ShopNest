@@ -36,14 +36,24 @@ export const createApp = (store = createMemoryStore()) => {
       credentials: true,
     }),
   );
-  app.use(
-    express.json({
-      limit: "28mb",
-      verify: (req, _res, buf) => {
-        (req as typeof req & { rawBody?: Buffer }).rawBody = buf; // for webhook signatures
-      },
-    }),
-  );
+  const captureRawBody: NonNullable<
+    Parameters<typeof express.json>[0]
+  >["verify"] = (req, _res, buf) => {
+    (req as typeof req & { rawBody?: Buffer }).rawBody = buf;
+  };
+  const defaultJsonParser = express.json({
+    limit: "28mb",
+    verify: captureRawBody,
+  });
+  const advertJsonParser = express.json({
+    limit: "70mb",
+    verify: captureRawBody,
+  });
+  app.use((req, res, next) => {
+    const isAdvertUpload =
+      req.method === "POST" && req.path === "/api/admin/adverts";
+    (isAdvertUpload ? advertJsonParser : defaultJsonParser)(req, res, next);
+  });
   app.use(cookieParser());
   app.use(
     rateLimit({

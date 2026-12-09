@@ -5,6 +5,10 @@ import { isDatabaseReady, toSlug, type Store } from "../lib/store.js";
 import { isUploadedImageUrl, saveUploadedImage } from "../lib/uploads.js";
 import { isPlatformAdmin, toPublicRole } from "../lib/roles.js";
 import { parseDateOnly, toDateOnly } from "../lib/date-only.js";
+import {
+  removeAdvertMedia,
+  saveAdvertMedia,
+} from "../lib/advert-media-uploads.js";
 
 type OrderStatusValue =
   | "PENDING"
@@ -14,6 +18,50 @@ type OrderStatusValue =
   | "DELIVERED"
   | "CANCELLED"
   | "REFUNDED";
+
+const MAX_VIDEO_ADVERTS = 4;
+const VIDEO_ADVERT_LIMIT_ERROR = "You can have no more than 4 video adverts.";
+
+const UNKNOWN_UPLOAD_ERROR =
+  "Cloudinary returned an unexpected upload error. Check the backend terminal for details.";
+
+const getUploadErrorMessage = (error: unknown): string => {
+  const getMessage = (value: unknown): string | undefined => {
+    if (typeof value === "string" && value.trim()) return value;
+    if (
+      typeof value === "object" &&
+      value !== null &&
+      "message" in value &&
+      typeof value.message === "string" &&
+      value.message.trim()
+    ) {
+      return value.message;
+    }
+    return undefined;
+  };
+  const message = getMessage(error);
+  if (message) return message;
+  if (typeof error === "object" && error !== null && "error" in error) {
+    const nestedMessage = getMessage(error.error);
+    if (nestedMessage) return nestedMessage;
+  }
+  if (
+    typeof error === "object" &&
+    error !== null &&
+    "http_code" in error &&
+    (typeof error.http_code === "number" ||
+      typeof error.http_code === "string")
+  ) {
+    return `Cloudinary rejected the upload (HTTP ${error.http_code}).`;
+  }
+  return UNKNOWN_UPLOAD_ERROR;
+};
+
+const isSerializationConflict = (error: unknown): boolean =>
+  typeof error === "object" &&
+  error !== null &&
+  "code" in error &&
+  error.code === "P2034";
 
 const toOrderStatus = (value: string): OrderStatusValue => {
   const normalized = String(value ?? "").toUpperCase();
@@ -157,6 +205,161 @@ const getSocialLinks = async (): Promise<SocialLinks> => {
 };
 
 export const registerAdminRoutes = (router: Router, store: Store) => {
+  router.get("/api/adverts", async (_req: Request, res: Response) => {
+    if (await isDatabaseReady()) {
+      const adverts = await prisma.advertMedia.findMany({
+        orderBy: { createdAt: "desc" },
+      });
+      return res.json({ adverts });
+    }
+    return res.json({
+      adverts: [...store.advertMedia].sort(
+        (a, b) =>
+          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+      ),
+    });
+  });
+
+  router.get("/api/admin/adverts", async (req: Request, res: Response) => {
+    if (!(await isAdminRequest(req, store))) {
+      return res.status(403).json({ error: "Administrator access required" });
+    }
+    if (await isDatabaseReady()) {
+      const adverts = await prisma.advertMedia.findMany({
+        orderBy: { createdAt: "desc" },
+      });
+      return res.json({ adverts });
+    }
+    return res.json({
+      adverts: [...store.advertMedia].sort(
+        (a, b) =>
+          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+      ),
+    });
+  });
+
+  router.post("/api/admin/adverts", async (req: Request, res: Response) => {
+    if (!(await isAdminRequest(req, store))) {
+      return res.status(403).json({ error: "Administrator access required" });
+    }
+    const title =
+      typeof req.body?.title === "string" ? req.body.title.trim() : "";
+    if (title.length > 120) {
+      return res
+        .status(400)
+        .json({ error: "Title must be 120 characters or fewer." });
+    }
+
+    let media: Awaited<ReturnType<typeof saveAdvertMedia>>;
+    try {
+      media = await saveAdvertMedia(req.body?.media);
+    } catch (error) {
+      const message = getUploadErrorMessage(error);
+      if (message === UNKNOWN_UPLOAD_ERROR) {
+        console.error("[Adverts] Unrecognized media upload failure:", {
+          type: typeof error,
+          name:
+            typeof error === "object" &&
+            error !== null &&
+            "name" in error &&
+            typeof error.name === "string"
+              ? error.name
+              : undefined,
+          fields:
+            typeof error === "object" && error !== null
+              ? Object.keys(error)
+              : undefined,
+        });
+      }
+      return res.status(400).json({
+        error: message,
+      });
+    }
+
+    try {
+      if (await isDatabaseReady()) {
+        if (media.mediaType === "video") {
+          const advert = await prisma.$transaction(
+            async (transaction) => {
+              const videoCount = await transaction.advertMedia.count({
+                where: { mediaType: "video" },
+              });
+              if (videoCount >= MAX_VIDEO_ADVERTS) return null;
+              return transaction.advertMedia.create({
+                data: { title, ...media },
+              });
+            },
+            { isolationLevel: "Serializable" },
+          );
+          if (!advert) {
+            await removeAdvertMedia(media.url, media.mediaType);
+            return res.status(409).json({ error: VIDEO_ADVERT_LIMIT_ERROR });
+          }
+          return res.status(201).json({ advert });
+        }
+        const advert = await prisma.advertMedia.create({
+          data: { title, ...media },
+        });
+        return res.status(201).json({ advert });
+      }
+      if (
+        media.mediaType === "video" &&
+        store.advertMedia.filter((advert) => advert.mediaType === "video")
+          .length >= MAX_VIDEO_ADVERTS
+      ) {
+        await removeAdvertMedia(media.url, media.mediaType);
+        return res.status(409).json({ error: VIDEO_ADVERT_LIMIT_ERROR });
+      }
+      const advert = {
+        id: randomUUID(),
+        title,
+        ...media,
+        createdAt: new Date().toISOString(),
+      };
+      store.advertMedia.unshift(advert);
+      return res.status(201).json({ advert });
+    } catch (error) {
+      await removeAdvertMedia(media.url, media.mediaType);
+      if (isSerializationConflict(error)) {
+        return res.status(409).json({ error: VIDEO_ADVERT_LIMIT_ERROR });
+      }
+      throw error;
+    }
+  });
+
+  router.delete(
+    "/api/admin/adverts/:id",
+    async (req: Request, res: Response) => {
+      if (!(await isAdminRequest(req, store))) {
+        return res.status(403).json({ error: "Administrator access required" });
+      }
+      const advertId = Array.isArray(req.params.id)
+        ? req.params.id[0]
+        : req.params.id;
+      if (await isDatabaseReady()) {
+        const advert = await prisma.advertMedia.findUnique({
+          where: { id: advertId },
+        });
+        if (!advert)
+          return res.status(404).json({ error: "Advert not found." });
+        await prisma.advertMedia.delete({ where: { id: advertId } });
+        await removeAdvertMedia(
+          advert.url,
+          advert.mediaType === "video" ? "video" : "image",
+        );
+        return res.json({ ok: true });
+      }
+      const index = store.advertMedia.findIndex(
+        (advert) => advert.id === advertId,
+      );
+      if (index < 0)
+        return res.status(404).json({ error: "Advert not found." });
+      const [advert] = store.advertMedia.splice(index, 1);
+      await removeAdvertMedia(advert!.url, advert!.mediaType);
+      return res.json({ ok: true });
+    },
+  );
+
   router.get("/api/contact", async (req: Request, res: Response) => {
     const storeSlug =
       typeof req.query.storeSlug === "string" ? req.query.storeSlug : "";

@@ -2,6 +2,7 @@ import Link from "next/link";
 import Image from "next/image";
 import {
   getCategories,
+  getAdvertMedia,
   getHomepageProducts,
   getProducts,
   getStores,
@@ -11,6 +12,7 @@ import { GradientBackdrop } from "@/components/fx/GradientBackdrop";
 import { LiquidLogo } from "@/components/fx/LiquidLogo";
 import { CategoryShowcase } from "@/components/category-showcase";
 import { ProductCard } from "@/components/product-card";
+import { AdvertVideo } from "@/components/advert-video";
 import { productImageUrl } from "@/lib/data";
 
 const featuredProductPhotos: Record<string, string> = {
@@ -21,12 +23,14 @@ const featuredProductPhotos: Record<string, string> = {
 };
 
 export default async function HomePage() {
-  const [categories, products, homepageProducts, stores] = await Promise.all([
-    getCategories(),
-    getProducts(),
-    getHomepageProducts(),
-    getStores(),
-  ]);
+  const [categories, products, homepageProducts, stores, adverts] =
+    await Promise.all([
+      getCategories(),
+      getProducts(),
+      getHomepageProducts(),
+      getStores(),
+      getAdvertMedia(),
+    ]);
   const storesWithImages = stores.filter(
     (store): store is PublicStore & { logoUrl: string } =>
       store.logoUrl !== null,
@@ -198,6 +202,54 @@ export default async function HomePage() {
           <div className="mt-6 grid grid-cols-1 gap-x-5 gap-y-8 min-[480px]:grid-cols-2 sm:mt-8 sm:gap-x-6 sm:gap-y-10 lg:grid-cols-4">
             {promoProducts.map((product) => (
               <ProductCard key={product.id} product={product} />
+            ))}
+          </div>
+        </section>
+      )}
+
+      {adverts.length > 0 && (
+        <section
+          className="container-shell py-12 sm:py-16"
+          aria-labelledby="adverts-heading"
+        >
+          <div>
+            <p className="text-xs font-bold uppercase tracking-[0.18em] text-zobo">
+              ShopNest spotlight
+            </p>
+            <h2
+              id="adverts-heading"
+              className="mt-2 font-display text-2xl font-bold sm:text-3xl"
+            >
+              Adverts and Promotions
+            </h2>
+          </div>
+          <div className="mt-6 grid grid-cols-1 gap-5 sm:mt-8 sm:grid-cols-2 lg:grid-cols-3">
+            {adverts.map((advert) => (
+              <article
+                key={advert.id}
+                className="overflow-hidden rounded-panel bg-white shadow-sm ring-1 ring-lagoon/10"
+              >
+                {advert.mediaType === "video" ? (
+                  <AdvertVideo
+                    src={productImageUrl(advert.url)}
+                    title={advert.title}
+                  />
+                ) : (
+                  <Image
+                    src={productImageUrl(advert.url)}
+                    alt={advert.title || "ShopNest promotion"}
+                    width={960}
+                    height={640}
+                    unoptimized
+                    className="aspect-video w-full bg-mist object-cover"
+                  />
+                )}
+                {advert.title && (
+                  <h3 className="px-4 py-3 font-semibold text-ink">
+                    {advert.title}
+                  </h3>
+                )}
+              </article>
             ))}
           </div>
         </section>

@@ -195,6 +195,14 @@ export type ReviewRecord = {
   createdAt: string;
 };
 
+export type AdvertMediaRecord = {
+  id: string;
+  title: string;
+  url: string;
+  mediaType: "image" | "video";
+  createdAt: string;
+};
+
 export type Store = {
   contactSettings: {
     email: string;
@@ -220,32 +228,70 @@ export type Store = {
   returns: ProductReturnRecord[];
   cartReminders: CartReminderRecord[];
   reviews: ReviewRecord[];
+  advertMedia: AdvertMediaRecord[];
 };
 
+const DATABASE_READINESS_CACHE_MS = 5_000;
+let databaseReadinessCache:
+  | { databaseUrl: string; checkedAt: number; ready: boolean }
+  | undefined;
+let databaseReadinessCheck:
+  | { databaseUrl: string; promise: Promise<boolean> }
+  | undefined;
+
 export const isDatabaseReady = async (): Promise<boolean> => {
-const databaseUrl = process.env.DATABASE_URL?.trim();
-const isTestEnvironment =
-process.env.NODE_ENV === "test" || process.env.VITEST === "true";
+  const databaseUrl = process.env.DATABASE_URL?.trim();
+  const isTestEnvironment =
+    process.env.NODE_ENV === "test" || process.env.VITEST === "true";
 
-if (!databaseUrl || isTestEnvironment) {
-return false;
-}
+  if (!databaseUrl || isTestEnvironment) {
+    return false;
+  }
 
-try {
-const { prisma } = await import("../lib/prisma.js");
-await prisma.$queryRaw`SELECT 1`;
-return true;
-} catch (error) {
-console.error(
-"[Database] Readiness check failed:",
-error instanceof Error
-? `${error.name}: ${error.message}`
-: error,
-);
+  const now = Date.now();
+  if (
+    databaseReadinessCache?.databaseUrl === databaseUrl &&
+    now - databaseReadinessCache.checkedAt < DATABASE_READINESS_CACHE_MS
+  ) {
+    return databaseReadinessCache.ready;
+  }
 
-return false;
+  if (databaseReadinessCheck?.databaseUrl === databaseUrl) {
+    return databaseReadinessCheck.promise;
+  }
 
-}
+  const promise = (async () => {
+    try {
+      const { prisma } = await import("../lib/prisma.js");
+      await prisma.$queryRaw`SELECT 1`;
+      databaseReadinessCache = {
+        databaseUrl,
+        checkedAt: Date.now(),
+        ready: true,
+      };
+      return true;
+    } catch (error) {
+      console.error(
+        "[Database] Readiness check failed:",
+        error instanceof Error ? `${error.name}: ${error.message}` : error,
+      );
+      databaseReadinessCache = {
+        databaseUrl,
+        checkedAt: Date.now(),
+        ready: false,
+      };
+      return false;
+    }
+  })();
+
+  databaseReadinessCheck = { databaseUrl, promise };
+  try {
+    return await promise;
+  } finally {
+    if (databaseReadinessCheck?.promise === promise) {
+      databaseReadinessCheck = undefined;
+    }
+  }
 };
 
 
@@ -436,6 +482,7 @@ export const createMemoryStore = (): Store => ({
   returns: [],
   cartReminders: [],
   reviews: [],
+  advertMedia: [],
 });
 
 export const toSlug = (value: string) =>

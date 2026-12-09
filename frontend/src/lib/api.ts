@@ -13,6 +13,26 @@ export type PublicStore = {
   description: string;
 };
 
+export type AdvertMedia = {
+  id: string;
+  title: string;
+  url: string;
+  mediaType: "image" | "video";
+  createdAt: string;
+};
+
+export async function getAdvertMedia(): Promise<AdvertMedia[]> {
+  try {
+    const payload = await fetchJson<{ adverts: AdvertMedia[] }>(
+      "/api/adverts",
+      0,
+    );
+    return payload.adverts ?? [];
+  } catch {
+    return [];
+  }
+}
+
 export async function getStores(): Promise<PublicStore[]> {
   try {
     const payload = await fetchJson<{ stores: PublicStore[] }>("/api/stores");

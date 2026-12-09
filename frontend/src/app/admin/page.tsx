@@ -8,6 +8,14 @@ import { productImageUrl, type StoreCategory } from "@/lib/data";
 import { estimatedDelivery } from "@/lib/payments";
 import { AnalyticsDashboard } from "@/components/admin/analytics-dashboard";
 
+type AdvertMedia = {
+  id: string;
+  title: string;
+  url: string;
+  mediaType: "image" | "video";
+  createdAt: string;
+};
+
 type Overview = {
   totalSales: number;
   totalOrders: number;
@@ -114,7 +122,8 @@ type AdminSection =
   | "tracking"
   | "delivered"
   | "users"
-  | "contact";
+  | "contact"
+  | "adverts";
 const emptyDraft: Draft = {
   name: "",
   description: "",
@@ -133,6 +142,9 @@ const emptyDraft: Draft = {
 };
 const emptyCategoryDraft = { name: "", description: "" };
 const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
+const MAX_ADVERT_IMAGE_BYTES = 20 * 1024 * 1024;
+const MAX_ADVERT_VIDEO_BYTES = 50 * 1024 * 1024;
+const MAX_VIDEO_ADVERTS = 4;
 
 async function responseData<T>(response: Response): Promise<T> {
   const data = await response.json().catch(() => ({}));
@@ -146,15 +158,15 @@ async function responseData<T>(response: Response): Promise<T> {
   return data as T;
 }
 
-function readImage(file: File): Promise<string> {
+function readFileDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === "string") resolve(reader.result);
-      else reject(new Error("Could not read the selected image."));
+      else reject(new Error("Could not read the selected file."));
     };
     reader.onerror = () =>
-      reject(new Error("Could not read the selected image."));
+      reject(new Error("Could not read the selected file."));
     reader.readAsDataURL(file);
   });
 }
@@ -215,6 +227,15 @@ export default function AdminPage() {
   const [savingContact, setSavingContact] = useState(false);
   const [contactError, setContactError] = useState("");
   const [contactSaved, setContactSaved] = useState(false);
+  const [adverts, setAdverts] = useState<AdvertMedia[]>([]);
+  const [advertTitle, setAdvertTitle] = useState("");
+  const [advertFile, setAdvertFile] = useState<File | null>(null);
+  const advertFileInputRef = useRef<HTMLInputElement>(null);
+  const [loadingAdverts, setLoadingAdverts] = useState(false);
+  const [savingAdvert, setSavingAdvert] = useState(false);
+  const [deletingAdvertId, setDeletingAdvertId] = useState("");
+  const [advertError, setAdvertError] = useState("");
+  const [advertSaved, setAdvertSaved] = useState(false);
 
   const loadDashboard = useCallback(async () => {
     setState("loading");
@@ -303,6 +324,35 @@ export default function AdminPage() {
     };
   }, [authFetch, ready, section, state, user]);
 
+  useEffect(() => {
+    if (!ready || !user || state !== "ok" || section !== "adverts") return;
+    let active = true;
+    setLoadingAdverts(true);
+    setAdvertError("");
+    void authFetch("/api/admin/adverts")
+      .then((response) =>
+        responseData<{ adverts: AdvertMedia[] }>(response),
+      )
+      .then((payload) => {
+        if (active) setAdverts(payload.adverts);
+      })
+      .catch((loadError: unknown) => {
+        if (active) {
+          setAdvertError(
+            loadError instanceof Error
+              ? loadError.message
+              : "Could not load adverts.",
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setLoadingAdverts(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [authFetch, ready, section, state, user]);
+
   const saveContact = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setSavingContact(true);
@@ -326,6 +376,82 @@ export default function AdminPage() {
       );
     } finally {
       setSavingContact(false);
+    }
+  };
+
+  const saveAdvert = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!advertFile) {
+      setAdvertError("Choose an image or video to upload.");
+      return;
+    }
+    const isVideo = advertFile.type.startsWith("video/");
+    const videoAdvertCount = adverts.filter(
+      (advert) => advert.mediaType === "video",
+    ).length;
+    if (isVideo && videoAdvertCount >= MAX_VIDEO_ADVERTS) {
+      setAdvertError(
+        "You can have no more than 4 video adverts. Remove one before adding another.",
+      );
+      return;
+    }
+    const maxAdvertBytes = isVideo
+      ? MAX_ADVERT_VIDEO_BYTES
+      : MAX_ADVERT_IMAGE_BYTES;
+    if (advertFile.size > maxAdvertBytes) {
+      setAdvertError(
+        `${isVideo ? "Video" : "Image"} must be no larger than ${isVideo ? 50 : 20} MB.`,
+      );
+      return;
+    }
+    setSavingAdvert(true);
+    setAdvertError("");
+    setAdvertSaved(false);
+    try {
+      const payload = await responseData<{ advert: AdvertMedia }>(
+        await authFetch("/api/admin/adverts", {
+          method: "POST",
+          body: JSON.stringify({
+            title: advertTitle,
+            media: await readFileDataUrl(advertFile),
+          }),
+        }),
+      );
+      setAdverts((current) => [payload.advert, ...current]);
+      setAdvertTitle("");
+      setAdvertFile(null);
+      setAdvertSaved(true);
+      if (advertFileInputRef.current) advertFileInputRef.current.value = "";
+    } catch (saveError) {
+      setAdvertError(
+        saveError instanceof Error
+          ? saveError.message
+          : "Could not upload advert media.",
+      );
+    } finally {
+      setSavingAdvert(false);
+    }
+  };
+
+  const deleteAdvert = async (advert: AdvertMedia) => {
+    if (!window.confirm("Remove this advert from the landing page?")) return;
+    setDeletingAdvertId(advert.id);
+    setAdvertError("");
+    try {
+      await responseData(
+        await authFetch(`/api/admin/adverts/${advert.id}`, {
+          method: "DELETE",
+        }),
+      );
+      setAdverts((current) => current.filter((entry) => entry.id !== advert.id));
+    } catch (deleteError) {
+      setAdvertError(
+        deleteError instanceof Error
+          ? deleteError.message
+          : "Could not remove advert.",
+      );
+    } finally {
+      setDeletingAdvertId("");
     }
   };
 
@@ -371,7 +497,9 @@ export default function AdminPage() {
         const upload = await responseData<{ image: string }>(
           await authFetch("/api/admin/uploads", {
             method: "POST",
-            body: JSON.stringify({ image: await readImage(categoryImageFile) }),
+            body: JSON.stringify({
+              image: await readFileDataUrl(categoryImageFile),
+            }),
           }),
         );
         imageUrl = upload.image;
@@ -493,7 +621,7 @@ export default function AdminPage() {
         imageFiles.map(async (file) => {
           const upload = await authFetch("/api/admin/uploads", {
             method: "POST",
-            body: JSON.stringify({ image: await readImage(file) }),
+            body: JSON.stringify({ image: await readFileDataUrl(file) }),
           });
           return (await responseData<{ image: string }>(upload)).image;
         }),
@@ -753,8 +881,16 @@ export default function AdminPage() {
     },
     { id: "delivered", label: "Delivered", count: deliveredOrders.length },
     { id: "users", label: "Users", count: users.length },
+    {
+      id: "adverts",
+      label: "Adverts and Promotions",
+      count: adverts.length,
+    },
     { id: "contact", label: "Contact" },
   ];
+  const videoAdvertCount = adverts.filter(
+    (advert) => advert.mediaType === "video",
+  ).length;
 
   return (
     <main className="container-shell pb-12 pt-6 sm:pb-16 sm:pt-10">
@@ -1911,6 +2047,138 @@ export default function AdminPage() {
                   ) : (
                     <p className="rounded-panel bg-mist p-6 text-ink/70">
                       No delivered orders yet.
+                    </p>
+                  )}
+                </div>
+              </section>
+            )}
+
+            {section === "adverts" && (
+              <section aria-labelledby="adverts-admin-heading">
+                <h2
+                  id="adverts-admin-heading"
+                  className="font-display text-2xl font-bold"
+                >
+                  Adverts and Promotions
+                </h2>
+                <p className="mt-1 text-sm text-ink/70">
+                  Upload images or videos to display on the landing page after
+                  Deals worth grabbing. Images can be up to 20 MB and videos
+                  up to 50 MB. Up to 4 videos can be active at once (
+                  {videoAdvertCount}/{MAX_VIDEO_ADVERTS}).
+                </p>
+                <form
+                  onSubmit={saveAdvert}
+                  className="mt-5 grid max-w-2xl gap-4 rounded-panel bg-white p-5 shadow-sm ring-1 ring-lagoon/10"
+                >
+                  <label className="text-sm font-semibold">
+                    Caption{" "}
+                    <span className="font-normal text-ink/60">(optional)</span>
+                    <input
+                      type="text"
+                      maxLength={120}
+                      value={advertTitle}
+                      onChange={(event) => {
+                        setAdvertTitle(event.target.value);
+                        setAdvertSaved(false);
+                      }}
+                      placeholder="Promotion or campaign name"
+                      className="mt-2 w-full rounded-xl border border-lagoon/20 px-4 py-3 font-normal"
+                    />
+                  </label>
+                  <label className="text-sm font-semibold">
+                    Image or video
+                    <input
+                      ref={advertFileInputRef}
+                      id="advert-media-file"
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,video/mp4,video/webm"
+                      onChange={(event) => {
+                        const selectedFile = event.target.files?.[0] ?? null;
+                        setAdvertFile(selectedFile);
+                        setAdvertError(
+                          selectedFile?.type.startsWith("video/") &&
+                            videoAdvertCount >= MAX_VIDEO_ADVERTS
+                            ? "You can have no more than 4 video adverts. Remove one before adding another."
+                            : "",
+                        );
+                        setAdvertSaved(false);
+                      }}
+                      className="mt-2 block w-full rounded-xl border border-lagoon/20 p-3 font-normal file:mr-3 file:rounded-full file:border-0 file:bg-lagoon/10 file:px-4 file:py-2 file:font-semibold file:text-lagoon"
+                    />
+                  </label>
+                  {advertError && (
+                    <p role="alert" className="text-sm text-zobo-700">
+                      {advertError}
+                    </p>
+                  )}
+                  {advertSaved && (
+                    <p role="status" className="text-sm text-lagoon">
+                      Advert uploaded and added to the landing page.
+                    </p>
+                  )}
+                  <button
+                    type="submit"
+                    disabled={savingAdvert}
+                    className="w-fit rounded-full bg-lagoon px-5 py-3 font-semibold text-white disabled:opacity-60"
+                  >
+                    {savingAdvert ? "Uploading…" : "Upload advert"}
+                  </button>
+                </form>
+
+                <div className="mt-8">
+                  <h3 className="font-display text-xl font-bold">
+                    Uploaded adverts
+                  </h3>
+                  {loadingAdverts ? (
+                    <p className="mt-4 text-ink/70">Loading adverts…</p>
+                  ) : adverts.length > 0 ? (
+                    <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                      {adverts.map((advert) => (
+                        <article
+                          key={advert.id}
+                          className="overflow-hidden rounded-panel bg-white shadow-sm ring-1 ring-lagoon/10"
+                        >
+                          {advert.mediaType === "video" ? (
+                            <video
+                              src={productImageUrl(advert.url)}
+                              controls
+                              playsInline
+                              preload="metadata"
+                              className="aspect-video w-full bg-ink object-cover"
+                            />
+                          ) : (
+                            <Image
+                              src={productImageUrl(advert.url)}
+                              alt={advert.title || "Uploaded promotion"}
+                              width={960}
+                              height={640}
+                              unoptimized
+                              className="aspect-video w-full bg-mist object-cover"
+                            />
+                          )}
+                          <div className="flex items-center justify-between gap-3 p-4">
+                            <p className="min-w-0 truncate text-sm font-semibold">
+                              {advert.title || "Untitled promotion"}
+                            </p>
+                            <button
+                              type="button"
+                              disabled={deletingAdvertId === advert.id}
+                              onClick={() => void deleteAdvert(advert)}
+                              className="shrink-0 rounded-full border border-zobo/30 px-3 py-2 text-sm font-semibold text-zobo-700 hover:bg-zobo/10 disabled:opacity-60"
+                            >
+                              {deletingAdvertId === advert.id
+                                ? "Removing…"
+                                : "Remove"}
+                            </button>
+                          </div>
+                        </article>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="mt-4 rounded-panel bg-mist p-5 text-sm text-ink/70">
+                      No adverts uploaded yet. New uploads appear in this
+                      section on the landing page.
                     </p>
                   )}
                 </div>

@@ -1878,6 +1878,79 @@ describe("marketplace API", () => {
       await rm(path.join(uploadsDirectory, filename), { force: true });
     }
   });
+
+  it("publishes and removes uploaded advert images and videos", async () => {
+    const app = createApp(await makeStoreWithAdmin());
+    const { token } = await login(app, "root@example.com");
+    const image = await request(app)
+      .post("/api/admin/adverts")
+      .set("Authorization", `Bearer ${token}`)
+      .send({
+        title: "Summer sale",
+        media:
+          "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/Q9sAAAAASUVORK5CYII=",
+      })
+      .expect(201);
+    const video = await request(app)
+      .post("/api/admin/adverts")
+      .set("Authorization", `Bearer ${token}`)
+      .send({
+        title: "Product video",
+        media: `data:video/webm;base64,${Buffer.from([0x1a, 0x45, 0xdf, 0xa3]).toString("base64")}`,
+      })
+      .expect(201);
+    const videos = [video.body.advert];
+    for (let index = 1; index < 4; index += 1) {
+      const additionalVideo = await request(app)
+        .post("/api/admin/adverts")
+        .set("Authorization", `Bearer ${token}`)
+        .send({
+          title: `Product video ${index + 1}`,
+          media: `data:video/webm;base64,${Buffer.from([0x1a, 0x45, 0xdf, 0xa3]).toString("base64")}`,
+        })
+        .expect(201);
+      videos.push(additionalVideo.body.advert);
+    }
+    await request(app)
+      .post("/api/admin/adverts")
+      .set("Authorization", `Bearer ${token}`)
+      .send({
+        title: "Fifth video",
+        media: `data:video/webm;base64,${Buffer.from([0x1a, 0x45, 0xdf, 0xa3]).toString("base64")}`,
+      })
+      .expect(409)
+      .expect(({ body }) =>
+        expect(body.error).toBe("You can have no more than 4 video adverts."),
+      );
+
+    expect(image.body.advert.mediaType).toBe("image");
+    expect(video.body.advert.mediaType).toBe("video");
+    const listing = await request(app).get("/api/adverts").expect(200);
+    expect(listing.body.adverts).toHaveLength(5);
+    expect(
+      listing.body.adverts.filter(
+        (advert: { mediaType: string }) => advert.mediaType === "video",
+      ),
+    ).toHaveLength(4);
+    expect(listing.body.adverts.map((advert: { id: string }) => advert.id)).toContain(
+      image.body.advert.id,
+    );
+
+    await request(app)
+      .delete(`/api/admin/adverts/${image.body.advert.id}`)
+      .set("Authorization", `Bearer ${token}`)
+      .expect(200);
+    for (const videoAdvert of videos) {
+      await request(app)
+        .delete(`/api/admin/adverts/${videoAdvert.id}`)
+        .set("Authorization", `Bearer ${token}`)
+        .expect(200);
+    }
+    await request(app)
+      .get("/api/adverts")
+      .expect(200)
+      .then((response) => expect(response.body.adverts).toHaveLength(0));
+  });
 });
 
 describe("authentication hardening", () => {
