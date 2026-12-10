@@ -11,6 +11,7 @@ import { AnalyticsDashboard } from "@/components/admin/analytics-dashboard";
 type AdvertMedia = {
   id: string;
   title: string;
+  description: string;
   url: string;
   mediaType: "image" | "video";
   createdAt: string;
@@ -229,6 +230,7 @@ export default function AdminPage() {
   const [contactSaved, setContactSaved] = useState(false);
   const [adverts, setAdverts] = useState<AdvertMedia[]>([]);
   const [advertTitle, setAdvertTitle] = useState("");
+  const [advertDescription, setAdvertDescription] = useState("");
   const [advertFile, setAdvertFile] = useState<File | null>(null);
   const advertFileInputRef = useRef<HTMLInputElement>(null);
   const [loadingAdverts, setLoadingAdverts] = useState(false);
@@ -413,12 +415,14 @@ export default function AdminPage() {
           method: "POST",
           body: JSON.stringify({
             title: advertTitle,
+            description: advertDescription,
             media: await readFileDataUrl(advertFile),
           }),
         }),
       );
       setAdverts((current) => [payload.advert, ...current]);
       setAdvertTitle("");
+      setAdvertDescription("");
       setAdvertFile(null);
       setAdvertSaved(true);
       if (advertFileInputRef.current) advertFileInputRef.current.value = "";
@@ -2072,17 +2076,42 @@ export default function AdminPage() {
                   className="mt-5 grid max-w-2xl gap-4 rounded-panel bg-white p-5 shadow-sm ring-1 ring-lagoon/10"
                 >
                   <label className="text-sm font-semibold">
-                    Caption{" "}
-                    <span className="font-normal text-ink/60">(optional)</span>
+                    Title
+                    {!advertFile?.type.startsWith("video/") && (
+                      <span className="ml-1 font-normal text-ink/60">
+                        (optional)
+                      </span>
+                    )}
                     <input
                       type="text"
                       maxLength={120}
+                      required={advertFile?.type.startsWith("video/")}
                       value={advertTitle}
                       onChange={(event) => {
                         setAdvertTitle(event.target.value);
                         setAdvertSaved(false);
                       }}
                       placeholder="Promotion or campaign name"
+                      className="mt-2 w-full rounded-xl border border-lagoon/20 px-4 py-3 font-normal"
+                    />
+                  </label>
+                  <label className="text-sm font-semibold">
+                    Description
+                    {!advertFile?.type.startsWith("video/") && (
+                      <span className="ml-1 font-normal text-ink/60">
+                        (optional)
+                      </span>
+                    )}
+                    <textarea
+                      maxLength={1000}
+                      required={advertFile?.type.startsWith("video/")}
+                      value={advertDescription}
+                      onChange={(event) => {
+                        setAdvertDescription(event.target.value);
+                        setAdvertSaved(false);
+                      }}
+                      placeholder="Describe this promotion"
+                      rows={3}
                       className="mt-2 w-full rounded-xl border border-lagoon/20 px-4 py-3 font-normal"
                     />
                   </label>
@@ -2096,6 +2125,7 @@ export default function AdminPage() {
                       onChange={(event) => {
                         const selectedFile = event.target.files?.[0] ?? null;
                         setAdvertFile(selectedFile);
+                        setAdvertDescription("");
                         setAdvertError(
                           selectedFile?.type.startsWith("video/") &&
                             videoAdvertCount >= MAX_VIDEO_ADVERTS
@@ -2157,10 +2187,18 @@ export default function AdminPage() {
                               className="aspect-video w-full bg-mist object-cover"
                             />
                           )}
-                          <div className="flex items-center justify-between gap-3 p-4">
-                            <p className="min-w-0 truncate text-sm font-semibold">
-                              {advert.title || "Untitled promotion"}
-                            </p>
+                          <div className="flex items-start justify-between gap-3 p-4">
+                            <div className="min-w-0">
+                              <p className="truncate text-sm font-semibold">
+                                {advert.title || "Untitled promotion"}
+                              </p>
+                              {advert.mediaType === "video" &&
+                                advert.description && (
+                                  <p className="mt-1 text-sm text-ink/70">
+                                    {advert.description}
+                                  </p>
+                                )}
+                            </div>
                             <button
                               type="button"
                               disabled={deletingAdvertId === advert.id}

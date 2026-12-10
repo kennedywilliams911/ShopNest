@@ -244,10 +244,28 @@ export const registerAdminRoutes = (router: Router, store: Store) => {
     }
     const title =
       typeof req.body?.title === "string" ? req.body.title.trim() : "";
+    const description =
+      typeof req.body?.description === "string"
+        ? req.body.description.trim()
+        : "";
     if (title.length > 120) {
       return res
         .status(400)
         .json({ error: "Title must be 120 characters or fewer." });
+    }
+    if (description.length > 1000) {
+      return res
+        .status(400)
+        .json({ error: "Description must be 1000 characters or fewer." });
+    }
+    const isVideoUpload =
+      typeof req.body?.media === "string" &&
+      req.body.media.startsWith("data:video/");
+    if (isVideoUpload && !title) {
+      return res.status(400).json({ error: "Video title is required." });
+    }
+    if (isVideoUpload && !description) {
+      return res.status(400).json({ error: "Video description is required." });
     }
 
     let media: Awaited<ReturnType<typeof saveAdvertMedia>>;
@@ -286,7 +304,7 @@ export const registerAdminRoutes = (router: Router, store: Store) => {
               });
               if (videoCount >= MAX_VIDEO_ADVERTS) return null;
               return transaction.advertMedia.create({
-                data: { title, ...media },
+                data: { title, description, ...media },
               });
             },
             { isolationLevel: "Serializable" },
@@ -298,7 +316,7 @@ export const registerAdminRoutes = (router: Router, store: Store) => {
           return res.status(201).json({ advert });
         }
         const advert = await prisma.advertMedia.create({
-          data: { title, ...media },
+          data: { title, description, ...media },
         });
         return res.status(201).json({ advert });
       }
@@ -313,6 +331,7 @@ export const registerAdminRoutes = (router: Router, store: Store) => {
       const advert = {
         id: randomUUID(),
         title,
+        description,
         ...media,
         createdAt: new Date().toISOString(),
       };

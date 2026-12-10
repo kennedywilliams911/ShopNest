@@ -16,6 +16,7 @@ export type PublicStore = {
 export type AdvertMedia = {
   id: string;
   title: string;
+  description: string;
   url: string;
   mediaType: "image" | "video";
   createdAt: string;

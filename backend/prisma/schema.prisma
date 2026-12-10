@@ -491,11 +491,12 @@ model HomepageBanner {
 }
 
 model AdvertMedia {
-  id        String   @id @default(cuid())
-  title     String   @default("")
-  url       String
-  mediaType String
-  createdAt DateTime @default(now())
+  id          String   @id @default(cuid())
+  title       String   @default("")
+  description String   @default("")
+  url         String
+  mediaType   String
+  createdAt   DateTime @default(now())
 
   @@index([createdAt])
 }

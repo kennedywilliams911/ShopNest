@@ -198,6 +198,7 @@ export type ReviewRecord = {
 export type AdvertMediaRecord = {
   id: string;
   title: string;
+  description: string;
   url: string;
   mediaType: "image" | "video";
   createdAt: string;

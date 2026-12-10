@@ -244,10 +244,19 @@ export default async function HomePage() {
                     className="aspect-video w-full bg-mist object-cover"
                   />
                 )}
-                {advert.title && (
-                  <h3 className="px-4 py-3 font-semibold text-ink">
-                    {advert.title}
-                  </h3>
+                {(advert.title || advert.description) && (
+                  <div className="px-4 py-3">
+                    {advert.title && (
+                      <h3 className="font-semibold text-ink">
+                        {advert.title}
+                      </h3>
+                    )}
+                    {advert.mediaType === "video" && advert.description && (
+                      <p className="mt-1 text-sm text-ink/70">
+                        {advert.description}
+                      </p>
+                    )}
+                  </div>
                 )}
               </article>
             ))}

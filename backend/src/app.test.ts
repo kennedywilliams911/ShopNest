@@ -1896,9 +1896,13 @@ describe("marketplace API", () => {
       .set("Authorization", `Bearer ${token}`)
       .send({
         title: "Product video",
+        description: "See the latest products in action.",
         media: `data:video/webm;base64,${Buffer.from([0x1a, 0x45, 0xdf, 0xa3]).toString("base64")}`,
       })
       .expect(201);
+    expect(video.body.advert.description).toBe(
+      "See the latest products in action.",
+    );
     const videos = [video.body.advert];
     for (let index = 1; index < 4; index += 1) {
       const additionalVideo = await request(app)
@@ -1906,6 +1910,7 @@ describe("marketplace API", () => {
         .set("Authorization", `Bearer ${token}`)
         .send({
           title: `Product video ${index + 1}`,
+          description: "A video promotion.",
           media: `data:video/webm;base64,${Buffer.from([0x1a, 0x45, 0xdf, 0xa3]).toString("base64")}`,
         })
         .expect(201);
@@ -1916,11 +1921,23 @@ describe("marketplace API", () => {
       .set("Authorization", `Bearer ${token}`)
       .send({
         title: "Fifth video",
+        description: "A video promotion.",
         media: `data:video/webm;base64,${Buffer.from([0x1a, 0x45, 0xdf, 0xa3]).toString("base64")}`,
       })
       .expect(409)
       .expect(({ body }) =>
         expect(body.error).toBe("You can have no more than 4 video adverts."),
+      );
+    await request(app)
+      .post("/api/admin/adverts")
+      .set("Authorization", `Bearer ${token}`)
+      .send({
+        title: "Missing description",
+        media: `data:video/webm;base64,${Buffer.from([0x1a, 0x45, 0xdf, 0xa3]).toString("base64")}`,
+      })
+      .expect(400)
+      .expect(({ body }) =>
+        expect(body.error).toBe("Video description is required."),
       );
 
     expect(image.body.advert.mediaType).toBe("image");

@@ -1,0 +1,2 @@
+ALTER TABLE "AdvertMedia"
+ADD COLUMN "description" TEXT NOT NULL DEFAULT '';
